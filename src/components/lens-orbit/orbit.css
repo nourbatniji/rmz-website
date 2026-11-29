@@ -54,7 +54,7 @@
 
 /* phone / tablet, motion allowed: the section pins and scrolling turns the lens */
 .orb-m[data-pin="1"] { padding-top: 0; padding-bottom: 0; }
-.orb-mtrack { position: relative; height: calc(100svh - var(--header-h) + 1500px); }
+.orb-mtrack { --orb-extra: clamp(1780px, 260svh, 2460px); position: relative; height: calc(100svh - var(--header-h) + var(--orb-extra)); } /* the same scroll length as the desktop .orb-track (and [data-long] below), so the lens moves at the same pace */
 .orb-mpin { position: sticky; top: var(--header-h); height: calc(100svh - var(--header-h)); overflow: hidden; padding-top: 18px; display: flex; flex-direction: column; box-sizing: border-box; }
 .orb-m[data-pin="1"] .orb-mstage { margin-top: 10px; flex: none; }
 .orb-m[data-pin="1"] .orb-msel { height: 130px; }
@@ -75,20 +75,6 @@
 .orb-stage[data-short="1"] .orb-k, .orb-stage[data-short="1"] .orb-det { display: none; }
 .orb-stage[data-short="1"] .orb-h { font-size: 26px; }
 .orb-stage[data-short="1"] .orb-body { font-size: 15px; margin-top: 6px; }
-
-/* variant A, tall tablets (iPad Pro portrait): the lens is scaled up and centred (OrbitServices: `tall`), so the type around it grows with it */
-.orb-stage[data-tall="1"] .orb-head { top: 14px; }
-.orb-stage[data-tall="1"] .orb-k { font-size: 14px; }
-.orb-stage[data-tall="1"] .orb-h { font-size: 48px; line-height: 0.92; }
-.orb-stage[data-tall="1"] .orb-meta { top: 26px; }
-.orb-stage[data-tall="1"] .orb-skip, .orb-stage[data-tall="1"] .orb-count { font-size: 14px; }
-.orb-stage[data-tall="1"] .orb-dwrap { bottom: 36px; gap: 36px; }
-.orb-stage[data-tall="1"] .orb-dc { max-width: 720px; }
-.orb-stage[data-tall="1"] .orb-cap { font-size: 15px; }
-.orb-stage[data-tall="1"] .orb-body { margin-top: 12px; font-size: 23px; line-height: 1.4; }
-.orb-stage[data-tall="1"] .orb-det { margin-top: 12px; font-size: 14px; line-height: 1.5; }
-.orb-stage[data-tall="1"] .orb-link { font-size: 14px; }
-.orb-stage[data-tall="1"] .orb-ctl { margin-top: 44px; }
 
 /* variant A, wide desktop: heading upper left, lens + orbit centred, description lower right (stationary blocks) */
 .orb-stage[data-wide="1"] .orb-side { position: absolute; z-index: 3; }
@@ -118,18 +104,10 @@
 .orb-m .orb-h { font-size: clamp(34px, 11.2vw, 76px); line-height: 0.92; margin-top: 8px; }
 .orb-m .orb-h i { display: block; font-size: 1.08em; line-height: 1.02; }
 .orb-m[data-pin="1"] .orb-mstage { margin-top: auto; margin-bottom: auto; }
-/* phones: the lens gets every pixel it can — a slightly smaller heading, tighter pin padding, and no empty link row under the description */
-@media (max-width: 639.98px) {
-  .orb-m .orb-h { font-size: clamp(30px, 9.6vw, 44px); }
-  .orb-m[data-pin="1"] .orb-mpin { padding-top: 12px; padding-bottom: 14px; }
-  .orb-m[data-pin="1"] .orb-link:has(> span[aria-hidden="true"]) { display: none; }
-}
-@media (max-height: 600px) { .orb-m .orb-h { font-size: 28px; } .orb-m .orb-k { font-size: 11px; } } /* 320 × 568-class phones: a smaller heading leaves the lens and the description room */
-.orb-m[data-pin="1"] .orb-mpin > * { flex-shrink: 0; } /* nothing is squeezed: the lens is sized from what the heading, counter and description really need (OrbitServices: mRoom) */
 .orb-m[data-pin="1"] .orb-mpin { padding-bottom: 20px; }
 
 /* world prototype: until the first entrance begins no service is presented */
 [data-world-idle="1"] .orb-desc, [data-world-idle="1"] .orb-count { opacity: 0; }
 .orb-desc, .orb-count { transition: opacity 0.25s ease; }
 /* Shared-world imagery (homepage): the same sequence mapped across 2 × the previous world distance (3 × the original; holds and movements scale together, see WORLD_TL); phones keep their own, shorter track. */
-.orb-track[data-long="1"] { --orb-extra: clamp(5340px, 780svh, 7380px); }
+.orb-track[data-long="1"], .orb-mtrack[data-long="1"] { --orb-extra: clamp(5340px, 780svh, 7380px); }

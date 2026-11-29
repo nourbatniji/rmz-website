@@ -7,8 +7,12 @@ import type { ReactNode } from "react";
  * The "cover" of the closing sequence (desktop ≥ 1024 px): the logos stay pinned at the bottom of the viewport while the cream contact panel rises over them
  * (the logos ease up, shrink slightly and dim as it arrives); the whole block is then the curtain over the folded footer — see FooterUnfold.
  * `--hl` / `--hf` = heights of the logos / form, `--p` = how far the form has risen over the logos (0 → 1).
+ * The form rises at HALF the scroll speed (SLOW): the cover is lengthened by `--ce` (= the rise itself) and the form is pushed down by `--cx` (0 → `--ce`)
+ * while it rises, so the logos stay in view twice as long instead of vanishing under a panel that moves with the page. At the end the form sits flush on
+ * the cover's bottom edge, exactly where FooterUnfold expects it.
  * Phones / tablets get the same cover (footer-unfold.css, < 1024 px); with reduced motion nothing is pinned: logos and form simply stack.
  */
+const SLOW = 1; // extra scroll per pixel of rise: 1 → the form moves at half the scroll speed
 export function ClosingCover({ logos, form }: { logos: ReactNode; form: ReactNode }) {
   const root = useRef<HTMLDivElement>(null);
   const lg = useRef<HTMLDivElement>(null);
@@ -21,39 +25,53 @@ export function ClosingCover({ logos, form }: { logos: ReactNode; form: ReactNod
     if (!el || !a || !b) return;
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
     let raf = 0;
+    let rise = 0; // px the form travels to cover the logos (≤ one screen)
+    let extra = 0; // px of scroll added to that travel (the slowing)
+    let lastW = -1;
     const calc = () => {
       raf = 0;
       if (mq.matches) {
         el.style.setProperty("--p", "0");
+        el.style.setProperty("--cx", "0px");
         return;
       }
       const vh = window.innerHeight;
-      const top = b.getBoundingClientRect().top;
-      const span = Math.min(b.offsetHeight, vh);
-      const p = Math.min(1, Math.max(0, (vh - top) / span));
-      const e = p * p * (3 - 2 * p); // smoothstep
+      // where the form's top WOULD be without the push-down (it starts right below the logos): its scroll since entering the screen
+      const flowTop = el.getBoundingClientRect().top + a.offsetHeight;
+      const q = Math.min(1, Math.max(0, (vh - flowTop) / Math.max(1, rise + extra)));
+      const e = q * q * (3 - 2 * q); // smoothstep
       el.style.setProperty("--p", e.toFixed(3));
+      el.style.setProperty("--cx", `${(extra * q).toFixed(1)}px`);
     };
     const req = () => {
       if (!raf) raf = requestAnimationFrame(calc);
     };
     const set = () => {
+      rise = Math.min(b.offsetHeight, window.innerHeight);
+      extra = mq.matches ? 0 : Math.round(rise * SLOW);
+      lastW = window.innerWidth;
       el.style.setProperty("--hl", `${a.offsetHeight}px`);
-      el.closest<HTMLElement>(".fu-wrap")?.style.setProperty("--cc-hl", `${a.offsetHeight}px`); // lets FooterUnfold seat the #contact anchor outside the moving cover
+      el.style.setProperty("--ce", `${extra}px`);
+      // lets FooterUnfold seat the #contact anchor outside the moving cover: where the form has fully risen
+      el.closest<HTMLElement>(".fu-wrap")?.style.setProperty("--cc-hl", `${a.offsetHeight + extra}px`);
       el.style.setProperty("--hf", `${b.offsetHeight}px`);
       window.dispatchEvent(new Event("rmz:layout")); // the #contact anchor sits at --cc-hl: tell the anchor navigator it moved
       req();
     };
+    // a phone's address bar showing / hiding changes the height on every scroll: only a real resize (width) re-measures the cover
+    const onResize = () => (window.innerWidth !== lastW ? set() : req());
     set();
     const ro = new ResizeObserver(set);
     ro.observe(a);
     ro.observe(b);
     window.addEventListener("scroll", req, { passive: true });
-    window.addEventListener("resize", req);
+    window.addEventListener("resize", onResize);
+    mq.addEventListener("change", set);
     return () => {
       ro.disconnect();
       window.removeEventListener("scroll", req);
-      window.removeEventListener("resize", req);
+      window.removeEventListener("resize", onResize);
+      mq.removeEventListener("change", set);
       if (raf) cancelAnimationFrame(raf);
     };
   }, []);

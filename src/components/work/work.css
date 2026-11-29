@@ -129,11 +129,7 @@
   .wk-desk { display: none !important; }
       .wk-next { padding: 20px; }
 }
-/* Phone / tablet, motion allowed: the stage pins and scrolling through the track moves the cards (WorkArchive: scrollMode). */
-@media (max-width: 1023px) and (prefers-reduced-motion: no-preference) {
-  .wk-track { height: calc(100svh - var(--wk-hh, var(--header-h)) + (var(--wk-n, 1) - 1) * 340px); }
-  .wk-pin { position: sticky; top: var(--wk-hh, var(--header-h)); }
-}
+/* Phone / tablet: no pinning — the section scrolls like any other and the cards move by a finger swipe or the arrows (WorkArchive: swipeMode). */
 @media (min-width: 1024px) { .wk-mob { display: none !important; } }
 
 @media (prefers-reduced-motion: reduce) {

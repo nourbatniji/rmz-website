@@ -5,6 +5,7 @@
 .fu-mark { position: absolute; left: 0; width: 1px; height: 1px; pointer-events: none; }
 .fu-mark-cover { top: 0; }
 .fu-mark-form { top: var(--cc-hl, 0px); }
+.cc { display: flow-root; } /* keeps the form's bottom margin (--ce, the slowed rise) inside the cover, so its measured height includes it */
 
 @media (min-width: 1024px) {
   .fu-wrap {
@@ -24,14 +25,14 @@
   /* closing cover: the logos stay put while the cream contact panel rises over them (see ClosingCover).
      The pinned logos panel is one screen tall, capped at the 1440 × 900 artboard's proportion (62.5vw): landscape screens are unchanged, while tall ones
      (iPad Pro portrait, 1024–1032 × 1366–1376) no longer get a full-height panel with the logos floating in ~500 px of empty black above and below. */
-  .cc-t1 { position: relative; z-index: 1; height: calc(var(--hl, 0px) + var(--hf, 0px)); }
+  .cc-t1 { position: relative; z-index: 1; height: calc(var(--hl, 0px) + var(--hf, 0px) + var(--ce, 0px)); } /* --ce: the extra scroll that halves the form's speed (ClosingCover) */
   .fu-mark-cover { scroll-margin-top: calc((var(--header-h) + 16px) * -1); } /* #collaborations: the pinned panel seats at the very top of the viewport, where it sticks */
   .fu-wrap.is-static .fu-mark-cover { scroll-margin-top: 0; }
   .cc-lg { position: sticky; top: 0; min-height: min(100svh, 62.5vw); display: flex; flex-direction: column; justify-content: center; background: #0f0f0e; transform-origin: 50% 50%; transform: translate3d(0, calc(var(--p, 0) * -70px), 0) scale(calc(1 - var(--p, 0) * 0.05)); opacity: calc(1 - var(--p, 0) * 0.55); will-change: transform, opacity; }
-  .cc-fm { position: relative; z-index: 2; margin-top: calc(var(--hf, 0px) * -1); }
+  .cc-fm { position: relative; z-index: 2; margin-top: calc((var(--hf, 0px) + var(--ce, 0px)) * -1); margin-bottom: var(--ce, 0px); transform: translate3d(0, var(--cx, 0px), 0); will-change: transform; }
   .fu-wrap.is-static .cc-t1 { height: auto; }
   .fu-wrap.is-static .cc-lg { position: static; min-height: 0; transform: none; opacity: 1; }
-  .fu-wrap.is-static .cc-fm { margin-top: 0; }
+  .fu-wrap.is-static .cc-fm { margin-top: 0; margin-bottom: 0; transform: none; }
   .fu-wrap.is-static .fu-track { height: calc(var(--hf) * 2); }
 }
 
@@ -94,7 +95,7 @@ a.fu-so:hover, a.fu-so:focus-visible { transform: translateX(8px); color: #d5251
    (the logos ease up a little, shrink slightly and dim as it arrives; --p comes from ClosingCover). The panel pins right under the header; one taller than
    the space below the header pins with its bottom on the screen's bottom edge instead, so no row of logos is ever hidden. Reduced motion: they simply stack. */
 @media (max-width: 1023.98px) and (prefers-reduced-motion: no-preference) {
-  .cc-t1 { position: relative; z-index: 1; height: calc(var(--hl, 0px) + var(--hf, 0px)); }
+  .cc-t1 { position: relative; z-index: 1; height: calc(var(--hl, 0px) + var(--hf, 0px) + var(--ce, 0px)); }
   .cc-lg { position: sticky; top: min(var(--header-h), calc(100svh - var(--hl, 0px))); background: #0f0f0e; transform-origin: 50% 50%; transform: translate3d(0, calc(var(--p, 0) * -40px), 0) scale(calc(1 - var(--p, 0) * 0.05)); opacity: calc(1 - var(--p, 0) * 0.55); will-change: transform, opacity; }
-  .cc-fm { position: relative; z-index: 2; margin-top: calc(var(--hf, 0px) * -1); }
+  .cc-fm { position: relative; z-index: 2; margin-top: calc((var(--hf, 0px) + var(--ce, 0px)) * -1); margin-bottom: var(--ce, 0px); transform: translate3d(0, var(--cx, 0px), 0); will-change: transform; }
 }
