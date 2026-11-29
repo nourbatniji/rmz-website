@@ -144,7 +144,7 @@ export function AboutScrubber({ content }: { content: FeaturedWorkContent }) {
     let raf = 0;
 
     const live = () => !desktop.matches && !reduced.matches;
-    const hh = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--header-h")) || 84;
+    const hh = () => parseFloat(getComputedStyle(stage).top) || parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--header-h")) || 84; // where the stage really pins (about.css --ab-hh)
     const extra = () => Math.max(1, track.offsetHeight - stage.offsetHeight);
     const scOf = () => clamp(clamp((hh() - track.getBoundingClientRect().top) / extra()) * n - 0.5, 0, n - 1); // first card fully shown at the start, last at the end
 
@@ -174,6 +174,23 @@ export function AboutScrubber({ content }: { content: FeaturedWorkContent }) {
       if (count) count.textContent = `${two(Math.round(sc) + 1)} / ${two(n)}`;
     };
     const kick = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(paint); };
+    // Phones: the description shows IN FULL whenever the screen has room for it. It is cut ("…") only where the full text would squeeze the picture
+    // below 4:5 (short phones), and then by just as many lines as that takes, never below 2. Measured with the longest description, so every step
+    // fits; about.css reads --ab-lines.
+    const PHONE = window.matchMedia("(max-width: 639.98px)");
+    const MIN_R = 1.25;
+    const bodies = [...stage.querySelectorAll<HTMLElement>(".ab-mtxt .ab-body")];
+    const pics = stage.querySelector<HTMLElement>(".ab-mcards");
+    const fitText = () => {
+      if (!PHONE.matches || !live() || !pics || !bodies.length) { stage.style.removeProperty("--ab-lines"); return; }
+      stage.style.setProperty("--ab-lines", "99");
+      const lh = parseFloat(getComputedStyle(bodies[0]).lineHeight) || 23;
+      const full = Math.max(1, ...bodies.map((b) => Math.round(b.scrollHeight / lh)));
+      const deficit = MIN_R * pics.clientWidth - pics.offsetHeight; // picture height with the full text in place vs 4:5
+      const lines = deficit <= 0 ? full : Math.max(2, full - Math.ceil(deficit / lh));
+      stage.style.setProperty("--ab-lines", String(Math.min(lines, full)));
+    };
+    const refit = () => { fitText(); kick(); };
     const jump = (i: number) => steps.goTo(i);
     const steps = attachStepScroll({
       count: n,
@@ -186,12 +203,15 @@ export function AboutScrubber({ content }: { content: FeaturedWorkContent }) {
     const onNext = () => jump(clamp(Math.round(scOf()) + 1, 0, n - 1));
     prevBtn?.addEventListener("click", onPrev);
     nextBtn?.addEventListener("click", onNext);
+    fitText();
     paint();
+    document.fonts?.ready.then(refit).catch(() => {});
     window.addEventListener("scroll", kick, { passive: true });
-    window.addEventListener("resize", kick);
-    desktop.addEventListener("change", kick);
-    reduced.addEventListener("change", kick);
-    const ro = new ResizeObserver(kick);
+    window.addEventListener("resize", refit);
+    desktop.addEventListener("change", refit);
+    reduced.addEventListener("change", refit);
+    PHONE.addEventListener("change", refit);
+    const ro = new ResizeObserver(refit);
     ro.observe(stage);
     return () => {
       prevBtn?.removeEventListener("click", onPrev);
@@ -199,9 +219,10 @@ export function AboutScrubber({ content }: { content: FeaturedWorkContent }) {
       window.removeEventListener("scroll", kick);
       steps.destroy();
       stepsRef.current = stepsRef.current.filter((x) => x !== steps);
-      window.removeEventListener("resize", kick);
-      desktop.removeEventListener("change", kick);
-      reduced.removeEventListener("change", kick);
+      window.removeEventListener("resize", refit);
+      desktop.removeEventListener("change", refit);
+      reduced.removeEventListener("change", refit);
+      PHONE.removeEventListener("change", refit);
       ro.disconnect();
       cancelAnimationFrame(raf);
     };
@@ -224,13 +245,24 @@ export function AboutScrubber({ content }: { content: FeaturedWorkContent }) {
       const track = window.matchMedia(DESKTOP).matches ? trackRef.current : mTrackRef.current;
       const stage = window.matchMedia(DESKTOP).matches ? stageRef.current : mStageRef.current;
       if (i < 0 || !track || !stage) return;
-      const hh = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--header-h")) || 92;
+      const hh = parseFloat(getComputedStyle(stage).top) || parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--header-h")) || 92;
       const extra = Math.max(1, track.offsetHeight - stage.offsetHeight);
       window.scrollTo({ top: window.scrollY + track.getBoundingClientRect().top - hh + ((i + 0.5) / n) * extra });
     };
     window.addEventListener("message", onMsg);
     return () => window.removeEventListener("message", onMsg);
   }, [items, n]);
+
+  // Wheel: one deliberate gesture = exactly one step, on whichever layout is live (desktop stage or phone / tablet stage). Without this the wheel scrolls the
+  // page natively part of the way, leaving two half-blended steps on screen until the scroll-end settle pulls it to the nearest one ~160 ms later.
+  // (This call was lost in the 723fb5e merge; touch swipes go through attachStepScroll.)
+  useWheelSteps({
+    active: n > 1,
+    over: () => stepsRef.current.some((x) => x.seated()),
+    settle: true,
+    canStep: (dir) => !!stepsRef.current.find((x) => x.seated())?.canStep(dir),
+    step: (dir) => stepsRef.current.find((x) => x.seated())?.step(dir),
+  });
 
   const pending = "Image pending";
 

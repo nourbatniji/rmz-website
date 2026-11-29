@@ -54,7 +54,7 @@
 
 /* phone / tablet, motion allowed: the section pins and scrolling turns the lens */
 .orb-m[data-pin="1"] { padding-top: 0; padding-bottom: 0; }
-.orb-mtrack { position: relative; height: calc(100svh - var(--header-h) + 1500px); }
+.orb-mtrack { --orb-extra: clamp(1780px, 260svh, 2460px); position: relative; height: calc(100svh - var(--header-h) + var(--orb-extra)); } /* the same scroll length as the desktop .orb-track (and [data-long] below), so the lens moves at the same pace */
 .orb-mpin { position: sticky; top: var(--header-h); height: calc(100svh - var(--header-h)); overflow: hidden; padding-top: 18px; display: flex; flex-direction: column; box-sizing: border-box; }
 .orb-m[data-pin="1"] .orb-mstage { margin-top: 10px; flex: none; }
 .orb-m[data-pin="1"] .orb-msel { height: 130px; }
@@ -110,4 +110,4 @@
 [data-world-idle="1"] .orb-desc, [data-world-idle="1"] .orb-count { opacity: 0; }
 .orb-desc, .orb-count { transition: opacity 0.25s ease; }
 /* Shared-world imagery (homepage): the same sequence mapped across 2 × the previous world distance (3 × the original; holds and movements scale together, see WORLD_TL); phones keep their own, shorter track. */
-.orb-track[data-long="1"] { --orb-extra: clamp(5340px, 780svh, 7380px); }
+.orb-track[data-long="1"], .orb-mtrack[data-long="1"] { --orb-extra: clamp(5340px, 780svh, 7380px); }

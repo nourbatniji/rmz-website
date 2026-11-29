@@ -59,11 +59,18 @@
 .wk-arr:disabled { opacity: 0.35; cursor: default; pointer-events: none; }
 .wk-vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
+/* ≥ 1024 on tall screens (iPad Pro portrait 1024–1032 × 1366–1376, iPad Pro landscape, 5:4 monitors): the stage is never taller than the
+   1440 × 900 artboard scaled to the width (900 / 1440 = 62.5vw), so the artboard fills it instead of floating in ~320 px of empty black above
+   and below. Landscape desktops (16:10 and wider) are unchanged: there 100svh minus the header is the smaller of the two. */
+@media (min-width: 1024px) {
+  .wk-pin { height: min(calc(100svh - var(--wk-hh, var(--header-h))), 62.5vw); }
+}
+
 /* Mouse / trackpad desktop: a dwell seats the stage below the header (sticky) so the aligned state lasts long enough to be used — a fraction of
    one screen, not a pinned scroll track. Nothing is captured or snapped: the page scrolls through it normally; card stepping happens only while the
    pointer is over the project items (the cards, their caption and the controls) — gated in JS (WorkArchive). */
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  .wk-track { height: calc(100svh - var(--wk-hh, var(--header-h)) + min(40svh, 360px)); } /* a sticky element can only travel inside its container's content box, so the dwell is height, not padding */
+  .wk-track { height: calc(min(calc(100svh - var(--wk-hh, var(--header-h))), 62.5vw) + min(40svh, 360px)); } /* a sticky element can only travel inside its container's content box, so the dwell is height, not padding; the stage height matches .wk-pin (capped below) */
   .wk-pin { position: sticky; top: var(--wk-hh, var(--header-h)); }
 }
 
@@ -122,11 +129,7 @@
   .wk-desk { display: none !important; }
       .wk-next { padding: 20px; }
 }
-/* Phone / tablet, motion allowed: the stage pins and scrolling through the track moves the cards (WorkArchive: scrollMode). */
-@media (max-width: 1023px) and (prefers-reduced-motion: no-preference) {
-  .wk-track { height: calc(100svh - var(--wk-hh, var(--header-h)) + (var(--wk-n, 1) - 1) * 340px); }
-  .wk-pin { position: sticky; top: var(--wk-hh, var(--header-h)); }
-}
+/* Phone / tablet: no pinning — the section scrolls like any other and the cards move by a finger swipe or the arrows (WorkArchive: swipeMode). */
 @media (min-width: 1024px) { .wk-mob { display: none !important; } }
 
 @media (prefers-reduced-motion: reduce) {
