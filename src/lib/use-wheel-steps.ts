@@ -26,6 +26,11 @@ type Opts = {
   /** Opt-in: a wheel gesture that started while `over` was false (page approach, momentum tail) stays native until it ends (SIL of silence);
    *  the cards never start stepping on the tail of the scroll that brought the section into place. */
   settle?: boolean;
+  /** ms a step takes to land (default BUSY): wheel input during it belongs to the same step */
+  busy?: number;
+  /** Optional: a NEW push past the first / last step arrives while that step is still landing — land it now, so the push carries on
+   *  natively to the next section instead of being swallowed (slow glides would otherwise eat one or two scrolls on the way out). */
+  release?: () => void;
 };
 
 export function useWheelSteps(opts: Opts) {
@@ -59,7 +64,10 @@ export function useWheelSteps(opts: Opts) {
       }
       // at the first / last step the way out must never wait for the gesture to end: once the step has landed, a real push outwards passes through
       if (!fresh && g && now >= busy && !o.canStep(dir) && a >= 10) fresh = true;
-      if (fresh) g = { last: now, lastAbs: a, mode: o.canStep(dir) ? "handled" : "native", fired: now < busy, sum: 0, dec: false, inc: 0 };
+      if (fresh) {
+        g = { last: now, lastAbs: a, mode: o.canStep(dir) ? "handled" : "native", fired: now < busy, sum: 0, dec: false, inc: 0 };
+        if (g.mode === "native" && now < busy && o.release) { o.release(); busy = 0; }
+      }
       else if (g) {
         g.last = now;
         g.lastAbs = a;
@@ -71,7 +79,7 @@ export function useWheelSteps(opts: Opts) {
       g.sum += dy;
       if (Math.abs(g.sum) >= THR) {
         g.fired = true;
-        busy = now + BUSY;
+        busy = now + (o.busy ?? BUSY);
         o.step(g.sum > 0 ? 1 : -1);
       }
     };

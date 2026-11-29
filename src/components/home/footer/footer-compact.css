@@ -26,14 +26,28 @@
 .fc-up { border: 1px solid #0f0f0e; border-radius: 999px; padding: 6px 14px; font-weight: 600; font-size: 9px; letter-spacing: 0.16em; text-transform: uppercase; transition: background 0.25s, border-color 0.25s; }
 .fc-up:hover, .fc-up:focus-visible { background: #ffca26; border-color: #ffca26; }
 
-/* phones: brand on top, Explore + What we do side by side, Elsewhere as a wrapped row */
+/* phones: one compact column that fits in about one screen (was ~680 px at 375 × 667; now ~560). Usual mobile-footer practice: short and scannable,
+   headed groups, links as wrapped rows with tap targets of ~44 px instead of tall one-per-line lists, the small print kept small. */
 @media (max-width: 639px) {
-  .fc-grid { grid-template-columns: 1fr 1fr; gap: 30px 20px; --fc-gap: 20px; }
-  .fc-grid > nav.fc-col::before, .fc-grid > .fc-els::before { display: none; }
-  .fc-brand { grid-column: 1 / -1; }
-  .fc-els { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0 22px; }
-  .fc-els .fc-k { flex-basis: 100%; }
-  .fc-lk, .fc-sv { line-height: 2.2; }
+  .fc-root { padding-top: 28px; }
+  .fc-top { padding-bottom: 18px; }
+  .fc-grid { grid-template-columns: 1fr; gap: 20px; padding-bottom: 20px; --fc-gap: 0px; }
+  .fc-grid > .fc-col::before { display: none; }
+  .fc-lg { margin-bottom: 12px; }
+  .fc-lg svg { height: 24px; }
+  .fc-lead { max-width: none; line-height: 1.5; }
+  .fc-mail { margin-top: 12px; }
+  .fc-k { margin-bottom: 2px; }
+  /* Explore + Elsewhere: links in wrapped rows, each a 44 px tap target */
+  .fc-grid > nav.fc-col, .fc-els { display: flex; flex-wrap: wrap; column-gap: 20px; }
+  .fc-grid > nav.fc-col .fc-k, .fc-els .fc-k { flex-basis: 100%; }
+  .fc-grid > nav.fc-col .fc-lk, .fc-els .fc-lk { display: inline-flex; align-items: center; min-height: 44px; line-height: 1.2; }
+  /* What we do (plain text, not links): one flowing line, dot-separated */
+  .fc-grid > .fc-col:not(nav):not(.fc-els) .fc-k { margin-bottom: 6px; }
+  .fc-grid > .fc-col:not(nav):not(.fc-els) .fc-sv { display: inline; line-height: 1.7; white-space: nowrap; }
+  .fc-grid > .fc-col:not(nav):not(.fc-els) .fc-sv:not(:last-child)::after { content: " · "; white-space: normal; opacity: 0.5; } /* the line may wrap after each dot, never inside a service */
+  .fc-grid > * { min-width: 0; }
+  .fc-bar { padding: 14px 0 16px; }
 }
 /* tablets */
 @media (min-width: 640px) and (max-width: 1023px) {

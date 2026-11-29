@@ -31,7 +31,7 @@ textarea.ct-in { line-height: 1.4; }
 
 .ct-hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
 .ct-act { display: flex; align-items: center; gap: 22px; margin-top: 28px; flex-wrap: wrap; }
-.ct-cta { display: inline-flex; align-items: center; height: 56px; padding: 0 32px; border: 0; background: #ffca26; color: #0f0f0e; font-family: var(--font-sans); font-weight: 600; font-size: 13px; letter-spacing: 0.16em; text-transform: uppercase; cursor: pointer; transition: background 0.3s ease; }
+.ct-cta { display: inline-flex; align-items: center; height: 48px; padding: 0 24px; border: 0; background: #ffca26; color: #0f0f0e; font-family: var(--font-sans); font-weight: 600; font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; cursor: pointer; transition: background 0.3s ease; }
 .ct-cta:hover:not(:disabled) { background: #f86015; }
 .ct-cta:disabled { cursor: default; }
 .ct-cta i { font-style: normal; display: inline-block; margin-left: 10px; transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
@@ -44,5 +44,7 @@ textarea.ct-in { line-height: 1.4; }
   .ct-row { display: block; }
   .ct-row .ct-f { margin-bottom: 18px; }
   .ct-in { font-size: 18px; }
+  .ct-cta { height: 44px; padding: 0 20px; font-size: 11px; } /* still a full 44 px tap target */
+  .ct-cta i { margin-left: 8px; }
 }
 @media (prefers-reduced-motion: reduce) { .ct-root *, .ct-root *::before, .ct-root *::after { transition: none !important; animation: none !important; } }

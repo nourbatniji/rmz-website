@@ -17,6 +17,8 @@ export type StepScroll = {
   step: (dir: number) => void;
   canStep: (dir: number) => boolean;
   seated: () => boolean;
+  /** a glide is under way: land it at once (the user is already pushing on past it) */
+  release: () => void;
   destroy: () => void;
 };
 
@@ -28,9 +30,16 @@ type Opts = {
   index: () => number;
   /** absolute scrollY at which item i is fully shown */
   target: (i: number) => number;
+  /** ms one step takes to land (default 700) */
+  duration?: number;
+  /** easing of the glide (default: cubic in-out) */
+  easing?: (t: number) => number;
 };
 
-export function attachStepScroll({ count, seated, index, target }: Opts): StepScroll {
+/** Gentler than the default: lower peak speed, for scenes whose motion is driven by the scroll (the services lens). */
+export const easeSine = (t: number) => -(Math.cos(Math.PI * t) - 1) / 2;
+
+export function attachStepScroll({ count, seated, index, target, duration = DUR, easing = ease }: Opts): StepScroll {
   let raf = 0, busyUntil = 0, to = -1, touching = false, st = 0;
   const cur = () => (performance.now() < busyUntil && to >= 0 ? to : index());
   const stop = () => { cancelAnimationFrame(raf); raf = 0; };
@@ -41,13 +50,19 @@ export function attachStepScroll({ count, seated, index, target }: Opts): StepSc
     const y0 = window.scrollY, y1 = target(j);
     if (Math.abs(y1 - y0) < 2) { busyUntil = 0; return; }
     const t0 = performance.now();
-    busyUntil = t0 + DUR;
+    busyUntil = t0 + duration;
     const f = (now: number) => {
-      const t = clamp((now - t0) / DUR, 0, 1);
-      window.scrollTo(0, t < 1 ? y0 + (y1 - y0) * ease(t) : y1);
+      const t = clamp((now - t0) / duration, 0, 1);
+      window.scrollTo(0, t < 1 ? y0 + (y1 - y0) * easing(t) : y1);
       if (t < 1) raf = requestAnimationFrame(f); else { raf = 0; busyUntil = 0; }
     };
     raf = requestAnimationFrame(f);
+  };
+  const release = () => {
+    if (!raf) return;
+    stop();
+    busyUntil = 0;
+    if (to >= 0) window.scrollTo(0, target(to));
   };
   const canStep = (dir: number) => { const j = cur() + dir; return j >= 0 && j <= count - 1; };
   const step = (dir: number) => { if (canStep(dir)) glide(cur() + dir); };
@@ -69,7 +84,12 @@ export function attachStepScroll({ count, seated, index, target }: Opts): StepSc
     window.clearTimeout(st);
     const t = e.touches[0];
     g = { x: t.clientX, y: t.clientY, on: seated(), mode: "", fired: false };
-    if (g.on && raf) { stop(); busyUntil = 0; } // catching the page mid-glide: stay where it is, settle on release
+    // catching the page mid-glide: stay where it is, settle on release — unless the glide is landing on the first / last item: then it lands now,
+    // so a swipe onwards leaves the section straight away instead of being spent on finishing the same step
+    if (g.on && raf) {
+      if (to === 0 || to === count - 1) release();
+      else { stop(); busyUntil = 0; }
+    }
   };
   const onMove = (e: TouchEvent) => {
     if (!g || !g.on) return;
@@ -96,6 +116,7 @@ export function attachStepScroll({ count, seated, index, target }: Opts): StepSc
     step,
     canStep,
     seated,
+    release,
     destroy() {
       stop();
       window.clearTimeout(st);

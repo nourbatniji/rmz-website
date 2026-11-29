@@ -73,17 +73,20 @@
      covers it (the covered one steps back and dims), text below fades over, controls at the bottom. The card keeps that ratio at every size. */
   @media (max-width: 639.98px) {
     .ab-mstage { gap: 0; --ab-cw: clamp(180px, min(100cqw, calc((100svh - var(--header-h) - 305px) / 1.3333)), 600px); } /* the desktop frame's 3:4 portrait shape: ratio fixed, it only shrinks (never crops) on a short screen */
-    .ab-mcards { margin: 18px 0 0; overflow: visible; }
-    .ab-mrail { width: var(--ab-cw); height: calc(var(--ab-cw) * 1.3333); margin: 0 auto; }
+    /* Same picture on every phone: always the full content width (the same edges as the label and the red bar), as tall as the screen allows up to 3:4;
+       on a shorter phone it is cropped shorter (object-fit: cover), never narrower. Title, text and controls follow below it. */
+    .ab-mcards { margin: 18px 0 0; overflow: visible; flex: 1 1 0; min-height: 160px; max-height: calc(100cqw * 1.3333); }
+    .ab-mrail { width: 100%; height: 100%; margin: 0; }
     .ab-mcard { width: 100%; height: 100%; }
-    .ab-mtxts { margin-top: 14px; }
+    .ab-mtxts { margin-top: 14px; flex: none; }
     .ab-mtxt .ab-kicker { margin-bottom: 10px; }
     .ab-mtxt .ab-title { font-size: clamp(40px, 12vw, 80px); line-height: 0.9; }
-    .ab-mtxt .ab-body { margin-top: 12px; font-size: 15px; line-height: 1.55; -webkit-line-clamp: 2; line-clamp: 2; }
-    .ab-mctl { padding-top: 14px; }
+    .ab-mtxt .ab-body { margin-top: 12px; font-size: 15px; line-height: 1.55; -webkit-line-clamp: 3; line-clamp: 3; }
+    .ab-mctl { padding-top: 14px; margin-top: 0; flex: none; }
     .ab-marr { display: flex; align-items: center; justify-content: center; padding: 0; }
   }
-  @media (max-height: 700px) { .ab-mtxt .ab-body { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } .ab-mtxt .ab-title { font-size: clamp(36px, 11vw, 48px); } }
+  @media (max-height: 700px) { .ab-mtxt .ab-title { font-size: clamp(36px, 11vw, 48px); } }
+  @media (max-height: 700px) and (min-width: 640px) { .ab-mtxt .ab-body { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } } /* landscape phones / short tablets only */
   .ab-mctl { display: flex; justify-content: flex-end; gap: 8px; margin-top: auto; }
   .ab-marr { flex: none; width: 52px; height: 52px; border: 1px solid rgba(243, 232, 204, 0.5); background: none; color: var(--color-cream); font: inherit; font-size: 20px; cursor: pointer; }
 }

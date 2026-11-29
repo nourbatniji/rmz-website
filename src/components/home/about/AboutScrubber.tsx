@@ -232,6 +232,17 @@ export function AboutScrubber({ content }: { content: FeaturedWorkContent }) {
     return () => window.removeEventListener("message", onMsg);
   }, [items, n]);
 
+  // Wheel: one deliberate gesture = exactly one step, on whichever layout is live (desktop stage or phone / tablet stage). Without this the wheel scrolls the
+  // page natively part of the way, leaving two half-blended steps on screen until the scroll-end settle pulls it to the nearest one ~160 ms later.
+  // (This call was lost in the 723fb5e merge; touch swipes go through attachStepScroll.)
+  useWheelSteps({
+    active: n > 1,
+    over: () => stepsRef.current.some((x) => x.seated()),
+    settle: true,
+    canStep: (dir) => !!stepsRef.current.find((x) => x.seated())?.canStep(dir),
+    step: (dir) => stepsRef.current.find((x) => x.seated())?.step(dir),
+  });
+
   const pending = "Image pending";
 
   return (

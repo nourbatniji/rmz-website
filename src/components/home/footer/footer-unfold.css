@@ -21,11 +21,13 @@
   .fu-solo .fu-track { margin-top: 0; height: var(--hf); }
   .fu-solo .fu-stage { position: relative; top: auto; }
   .fu-wrap.is-static { height: calc(var(--hc) + var(--hf)); margin-top: 0; }
-  /* closing cover: the logos stay put while the cream contact panel rises over them (see ClosingCover) */
+  /* closing cover: the logos stay put while the cream contact panel rises over them (see ClosingCover).
+     The pinned logos panel is one screen tall, capped at the 1440 × 900 artboard's proportion (62.5vw): landscape screens are unchanged, while tall ones
+     (iPad Pro portrait, 1024–1032 × 1366–1376) no longer get a full-height panel with the logos floating in ~500 px of empty black above and below. */
   .cc-t1 { position: relative; z-index: 1; height: calc(var(--hl, 0px) + var(--hf, 0px)); }
   .fu-mark-cover { scroll-margin-top: calc((var(--header-h) + 16px) * -1); } /* #collaborations: the pinned panel seats at the very top of the viewport, where it sticks */
   .fu-wrap.is-static .fu-mark-cover { scroll-margin-top: 0; }
-  .cc-lg { position: sticky; top: 0; min-height: 100svh; display: flex; flex-direction: column; justify-content: center; background: #0f0f0e; transform-origin: 50% 50%; transform: translate3d(0, calc(var(--p, 0) * -70px), 0) scale(calc(1 - var(--p, 0) * 0.05)); opacity: calc(1 - var(--p, 0) * 0.55); will-change: transform, opacity; }
+  .cc-lg { position: sticky; top: 0; min-height: min(100svh, 62.5vw); display: flex; flex-direction: column; justify-content: center; background: #0f0f0e; transform-origin: 50% 50%; transform: translate3d(0, calc(var(--p, 0) * -70px), 0) scale(calc(1 - var(--p, 0) * 0.05)); opacity: calc(1 - var(--p, 0) * 0.55); will-change: transform, opacity; }
   .cc-fm { position: relative; z-index: 2; margin-top: calc(var(--hf, 0px) * -1); }
   .fu-wrap.is-static .cc-t1 { height: auto; }
   .fu-wrap.is-static .cc-lg { position: static; min-height: 0; transform: none; opacity: 1; }
@@ -79,3 +81,20 @@ a.fu-so:hover, a.fu-so:focus-visible { transform: translateX(8px); color: #d5251
 .fu-sv span:hover { transform: translateX(8px); color: #d52518; }
 
 @media (prefers-reduced-motion: reduce) { .fu-stage *, .fu-stage *::before { transition: none !important; } }
+
+/* ≥ 1024 on tall screens (iPad Pro portrait / landscape, 5:4 monitors — anything narrower than 3:2): a full-screen panel would leave the logos floating
+   in empty black, so the panel is just the section (normal padding) and pins right BELOW the fixed header instead of under it; the contact form then
+   rises over it as on desktop. Landscape desktops (16:10 and wider) keep the approved full-screen panel untouched. */
+@media (min-width: 1024px) and (max-aspect-ratio: 3/2) {
+  .cc-lg { top: var(--header-h); min-height: 0; padding: 56px 0; }
+  .fu-wrap.is-static .cc-lg { padding: 0; }
+}
+
+/* Phones / tablets (< 1024 px), motion allowed: the same cover as on desktop — the brands panel stays pinned while the contact form slides up over it
+   (the logos ease up a little, shrink slightly and dim as it arrives; --p comes from ClosingCover). The panel pins right under the header; one taller than
+   the space below the header pins with its bottom on the screen's bottom edge instead, so no row of logos is ever hidden. Reduced motion: they simply stack. */
+@media (max-width: 1023.98px) and (prefers-reduced-motion: no-preference) {
+  .cc-t1 { position: relative; z-index: 1; height: calc(var(--hl, 0px) + var(--hf, 0px)); }
+  .cc-lg { position: sticky; top: min(var(--header-h), calc(100svh - var(--hl, 0px))); background: #0f0f0e; transform-origin: 50% 50%; transform: translate3d(0, calc(var(--p, 0) * -40px), 0) scale(calc(1 - var(--p, 0) * 0.05)); opacity: calc(1 - var(--p, 0) * 0.55); will-change: transform, opacity; }
+  .cc-fm { position: relative; z-index: 2; margin-top: calc(var(--hf, 0px) * -1); }
+}

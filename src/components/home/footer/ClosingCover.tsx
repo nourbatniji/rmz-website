@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
  * The "cover" of the closing sequence (desktop ≥ 1024 px): the logos stay pinned at the bottom of the viewport while the cream contact panel rises over them
  * (the logos ease up, shrink slightly and dim as it arrives); the whole block is then the curtain over the folded footer — see FooterUnfold.
  * `--hl` / `--hf` = heights of the logos / form, `--p` = how far the form has risen over the logos (0 → 1).
- * Below 1024 px, or with reduced motion, nothing is pinned: logos and form simply stack.
+ * Phones / tablets get the same cover (footer-unfold.css, < 1024 px); with reduced motion nothing is pinned: logos and form simply stack.
  */
 export function ClosingCover({ logos, form }: { logos: ReactNode; form: ReactNode }) {
   const root = useRef<HTMLDivElement>(null);
