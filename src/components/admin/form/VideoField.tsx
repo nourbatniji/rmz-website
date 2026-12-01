@@ -6,7 +6,7 @@ import { btnCls, FieldShell, inputCls } from "./FormFields";
 import type { Obj } from "./spec";
 import { useDrop } from "./useDrop";
 
-/** Edits a video reference ({src}) or null (= no video yet; the poster/placeholder is shown). */
+/** Edits a video reference ({src, width?, height?}) or null (= no video yet; the poster/placeholder is shown). An upload also records the video's own size, so the page can show an upright video at its shape. */
 export function VideoField({ label, help, error, value, onChange }: { label: string; help?: string; error?: string; value: Obj | null; onChange: (v: Obj | null) => void }) {
   const id = useId();
   const [busy, setBusy] = useState<number | null>(null);
@@ -18,7 +18,8 @@ export function VideoField({ label, help, error, value, onChange }: { label: str
     setLocalError(null);
     setBusy(0);
     try {
-      onChange({ src: (await uploadFile(file, setBusy)).url });
+      const m = await uploadFile(file, setBusy);
+      onChange({ src: m.url, ...(m.width ? { width: m.width } : {}), ...(m.height ? { height: m.height } : {}) });
     } catch (e) {
       setLocalError(e instanceof Error ? e.message : "Upload failed.");
     } finally {

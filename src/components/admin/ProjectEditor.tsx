@@ -3,12 +3,15 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { deleteProject, saveProject } from "@/lib/admin/project-actions";
 import { EditorBar } from "./EditorBar";
-import { FieldShell, inputCls } from "./form/FormFields";
-import { PROJECT_CATEGORIES } from "./form/section-specs";
-import { PageContent } from "./PageContent";
-import { PageLayoutEditor } from "./PageLayoutEditor";
+import type { PageBlock, ProjectPage } from "@/content/work-types";
+import { newBlockId } from "@/lib/work-blocks";
+import { legacyPage } from "@/lib/work-page";
+import { FieldShell, Fields, inputCls } from "./form/FormFields";
+import { PROJECT_CATEGORIES, PROJECT_FIELDS } from "./form/section-specs";
+import { PageBuilder } from "./PageBuilder";
 import { toPreviewProject } from "./project-preview";
-import { ProjectLivePane } from "./ProjectLivePane";
+import { ProjectLivePane, type BlockAction } from "./ProjectLivePane";
+import { arrayMove } from "./SortableList";
 import { stableStringify, type Errors, type Obj } from "./form/spec";
 import { card, ConfirmDialog, menuItem, MoreMenu, primaryBtn, secondaryBtn, type Tone } from "./ui";
 import { UndoRedo } from "./UndoRedo";
@@ -18,6 +21,24 @@ import { useUnsavedGuard } from "./useUnsavedGuard";
 type Initial = { name: string; slug: string; category: string; status: "draft" | "published"; body: Obj };
 type Props = { id: string; initial: Initial; updatedAt: string };
 
+/** Project details: what the archive cards and the page's title and facts read. Everything else on the page lives in its blocks. */
+const DETAIL_FIELDS = ["discipline", "client", "services", "year", "about", "image", "palette", "copyStatus"]
+  .map((name) => PROJECT_FIELDS.find((f) => "name" in f && (f as { name: string }).name === name))
+  .filter((f): f is NonNullable<typeof f> => !!f)
+  .map((f) => {
+    const name = (f as { name: string }).name;
+    if (name === "image") return { ...f, label: "Cover picture", help: "Shown on the work archive card and on the next-project card. The pictures on the page itself are set in its blocks." } as typeof f;
+    if (name === "about") return { ...f, label: "Summary", help: "Shown on the archive card, and beside the title unless the Title block has its own." } as typeof f;
+    if (name === "palette") return { ...f, help: "Used by the Logo panel's swatches." } as typeof f;
+    return f;
+  });
+
+/** A project saved before the page was made of blocks opens with the equivalent blocks, so every part of it can be edited. Nothing is written until you save. */
+function withPage(v: Initial): Initial {
+  const page = v.body.page as { v?: unknown; blocks?: unknown } | undefined;
+  if (page && page.v === 2 && Array.isArray(page.blocks)) return v;
+  return { ...v, body: { ...v.body, page: legacyPage(toPreviewProject(v)) } };
+}
 
 
 function Section({ n, title, hint, children }: { n: number; title: string; hint?: string; children: React.ReactNode }) {
@@ -33,7 +54,8 @@ function Section({ n, title, hint, children }: { n: number; title: string; hint?
   );
 }
 
-export function ProjectEditor({ id, initial, updatedAt }: Props) {
+export function ProjectEditor({ id, initial: loaded, updatedAt }: Props) {
+  const [initial] = useState(() => withPage(loaded));
   const [saved, setSaved] = useState(() => stableStringify(initial));
   const [errors, setErrors] = useState<Errors>({});
   const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
@@ -55,13 +77,44 @@ export function ProjectEditor({ id, initial, updatedAt }: Props) {
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => void (flashTimer.current && clearTimeout(flashTimer.current)), []);
   const jumpToSlot = (id: string) => {
-    document.getElementById(`slot-${id}`)?.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     setFlashSlot(id);
+    // Its block opens first (PageBuilder), then the page scrolls to it.
+    setTimeout(() => document.getElementById(`slot-${id}`)?.scrollIntoView({ block: id.includes(".") ? "center" : "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }), 150);
     if (flashTimer.current) clearTimeout(flashTimer.current);
     flashTimer.current = setTimeout(() => setFlashSlot(null), 1800);
   };
   useUnsavedGuard(dirty);
   const preview = useMemo(() => toPreviewProject(v), [v]);
+
+  /** The block being edited: framed in blue in the preview and the only one open in the list. `from` says where it was picked (the preview follows a pick made in the list). */
+  const [sel, setSel] = useState<{ id: string | null; from: "page" | "list"; seq: number }>({ id: null, from: "list", seq: 0 });
+  const select = (id: string | null, from: "page" | "list" = "list") => setSel((s) => ({ id, from, seq: s.seq + 1 }));
+  const reveal = (id: string) => setTimeout(() => document.getElementById(`slot-${id}`)?.scrollIntoView({ block: "nearest", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }), 80);
+  /** A click on the page in the preview: edit that block, and if it was a picture, go to its uploader. */
+  const pickOnPage = (id: string) => {
+    select(id.split(".")[0], "page");
+    jumpToSlot(id);
+  };
+  /** The blue bar on the edited block in the preview. */
+  const blockAction = (id: string, action: BlockAction) => {
+    const blocks = (v.body.page as ProjectPage | undefined)?.blocks ?? [];
+    const i = blocks.findIndex((b) => b.id === id);
+    if (action === "done" || i < 0) return select(null);
+    const setBlocks = (next: PageBlock[]) => edit({ ...v, body: { ...v.body, page: { v: 2, blocks: next } } });
+    if (action === "up" && i > 0) setBlocks(arrayMove(blocks, i, i - 1));
+    if (action === "down" && i < blocks.length - 1) setBlocks(arrayMove(blocks, i, i + 1));
+    if (action === "up" || action === "down") reveal(id);
+    if (action === "dup") {
+      const copy = { ...structuredClone(blocks[i]), id: newBlockId(blocks.map((b) => b.id)) };
+      setBlocks([...blocks.slice(0, i + 1), copy, ...blocks.slice(i + 1)]);
+      select(copy.id);
+      reveal(copy.id);
+    }
+    if (action === "hide") {
+      setBlocks(blocks.map((b) => (b.id === id ? { ...b, hidden: true } : b)));
+      select(null);
+    }
+  };
 
   const edit = (next: Initial) => {
     hist.set(next);
@@ -138,11 +191,11 @@ export function ProjectEditor({ id, initial, updatedAt }: Props) {
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-5 overflow-x-clip">
-        <Section n={1} title="Basic information">
+        <Section n={1} title="Project details" hint="Used by the work archive card, the next-project card, and the Title and Facts blocks ({client}, {year}…).">
           <FieldShell label="Project name" error={errors._name} htmlFor="p-name">
             <input id="p-name" className={inputCls} value={v.name} onChange={(e) => edit({ ...v, name: e.target.value })} />
           </FieldShell>
-          <FieldShell label="Category" error={errors._category} htmlFor="p-cat">
+          <FieldShell label="Category" help="Sorts the project in the archive filters." error={errors._category} htmlFor="p-cat">
             <select id="p-cat" className={inputCls} value={v.category} onChange={(e) => edit({ ...v, category: e.target.value })}>
               {PROJECT_CATEGORIES.map((c) => (
                 <option key={c.value} value={c.value}>
@@ -154,17 +207,14 @@ export function ProjectEditor({ id, initial, updatedAt }: Props) {
           <FieldShell label="Web address" help={`The project page is /work/${v.slug || "…"}. Changing it breaks links that were already shared.`} error={errors._slug} htmlFor="p-slug">
             <input id="p-slug" className={inputCls} value={v.slug} onChange={(e) => edit({ ...v, slug: e.target.value })} />
           </FieldShell>
+          <Fields fields={DETAIL_FIELDS} value={v.body} onChange={(body) => edit({ ...v, body })} path="" errors={errors} />
         </Section>
 
-        <Section n={2} title="Page content" hint="Everything on the page, top to bottom, in the same order as the preview. Each picture's number and name match the red tag on it in the preview. To reorder blocks, use Page layout below.">
-          <PageContent body={v.body} category={v.category} onBody={(body) => edit({ ...v, body })} errors={errors} onActive={setActiveSlot} flashId={flashSlot} />
+        <Section n={2} title="Page" hint="The whole page, top to bottom, as blocks. Edit one block at a time: it is framed in blue here and in the preview.">
+          <PageBuilder body={v.body} onBody={(body) => edit({ ...v, body })} project={preview} errors={errors} onActive={setActiveSlot} flashId={flashSlot} selected={sel.id} onSelect={(id) => select(id)} />
         </Section>
 
-        <Section n={3} title="Page layout" hint="Choose what appears on this project's page and in what order. Drag the dots handle to move a block. Hide a block to leave it off completely, or open “Edit parts” to keep, delete or change single pictures and paragraphs.">
-          <PageLayoutEditor body={v.body} category={v.category} onBody={(body) => edit({ ...v, body })} />
-        </Section>
-
-        <Section n={4} title="Visibility and publishing">
+        <Section n={3} title="Visibility and publishing">
           <FieldShell label="Who can see this project?" help="Draft projects never appear on the website. Published projects appear in the work archive and on their own page." error={errors._status} htmlFor="p-status">
             <select id="p-status" className={inputCls} value={v.status} onChange={(e) => edit({ ...v, status: e.target.value as Initial["status"] })}>
               <option value="draft">Draft: hidden from the website</option>
@@ -175,7 +225,7 @@ export function ProjectEditor({ id, initial, updatedAt }: Props) {
         </Section>
       </div>
       <section aria-label="Live preview" className="hidden min-w-0 xl:sticky xl:top-36 xl:z-10 xl:block xl:self-start">
-        <ProjectLivePane project={preview} highlight={activeSlot} onSlotClick={jumpToSlot} />
+        <ProjectLivePane project={preview} highlight={activeSlot} selected={sel.id} follow={sel.from === "list"} selectKey={sel.seq} onSlotClick={pickOnPage} onAction={blockAction} />
       </section>
       </div>
 

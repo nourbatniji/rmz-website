@@ -39,3 +39,18 @@ The wheel used to take over as soon as 60 % of the stage was on screen, so cards
 - **Short dwell, not a track.** On mouse/trackpad desktop the stage is `position: sticky` inside a track that is only `min(26svh, 240px)` taller than the stage, so the aligned state lasts long enough to use. No pinned scroll distance per project; leaving needs no more than scrolling past (pointer off the cards, or past the first / last project). Touch, < 1024 px and reduced motion keep the previous unpinned layout.
 - **Fit:** the artboard is still scaled uniformly (never stretched or cropped) to `100svh − header`, so the composition fits short viewports by shrinking proportionally.
 - Tests: `docs/review/milestone-17/tests/work-activation-tests.mjs` (scripted Chrome, real CDP wheel input, 1440×900, 1920×1080, 1366×640, 1280×600, 1024×768, resize, mobile) — 100/100; with `settle` disabled the momentum cases fail, so they do test the behaviour. **Scripted only: no physical trackpad, Magic Mouse, iOS/Android or Safari/Firefox testing yet.**
+
+## Update — Colours block (project pages)
+New page block `colours` (after the category showcase in the default order): a compact strip, one panel per colour with its name (Playfair italic), HEX and RGB; text is ink or cream, whichever has the higher contrast. Desktop: one row, 8 columns wide, 200px tall, beside a "Colours" label; < 1024px: two panels per row. Filled in the dashboard (Page content → Colours: name + colour, up to 8; heading wording editable); with no colours the block is left off the page. Stored as `colours: { name, hex }[]` on the project body, separate from `palette` (which still drives placeholder art and the brand panel). A block added to the site after a project's layout was saved now appears right after the block that precedes it in the default order (it used to go to the end).
+
+## Update — Moodboard block
+
+- New page block **Moodboard** (after the Picture gallery): reference pictures under a numbered "Moodboard" heading (like "02 — Moodboard"), each in its own shape. They sit side by side, four to a row; a shorter last row is centred. It is only shown when pictures are added. The heading wording can be changed in the dashboard (`moodboard.heading`).
+- Saved on the project as `moodboard` (up to 30 pictures, same shape as `gallery`). The dashboard editor is the gallery editor with `field="moodboard"`.
+
+## Update — the whole project page is blocks
+
+`ProjectCase` now draws `pageOf(project).blocks` (`src/lib/work-page.ts`) with `PageBlockView` (`CustomBlock.tsx`). A project without a saved
+`page` is drawn through `legacyPage`, which rebuilds the older layout as blocks with the same sizes and spacing (checked against the 31 projects'
+measured layouts at 1440 and 390 before the change). Desktop rows sit on the 12 columns; below 1024px cells stack at their own shape (`--cr`),
+swipe sideways, or the block is hidden. Space above: 0 / 24 / 40 / 64 / 120 px (0 / 24 / 40 / 40 / 64 on phones).

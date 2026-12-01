@@ -29,29 +29,34 @@ export function ProjectMotion() {
       const tweens: gsap.core.Animation[] = [];
       const track = <A extends gsap.core.Animation>(a: A) => (tweens.push(a), a);
       const st = (trigger: Element, start = "top 90%") => ({ trigger, start, end: "bottom 8%", toggleActions: REPLAY });
+      // A block set to "Still" in the dashboard (data-motion="none") keeps its final state: no reveal, no parallax.
+      const moving = (el: Element) => !el.closest('[data-motion="none"]');
 
-      // Top of the page: plays on load, and again when scrolling back up to it.
+      // Top of the page (the back link and the title block): plays on load.
       const top = root.querySelector<HTMLElement>(".wk-top");
+      const title = root.querySelector<HTMLElement>('.wk-bk[data-type="title"]');
+      const tops = [top, title].filter((t): t is HTMLElement => !!t && moving(t));
+      const inTop = (el: Element) => [top, title].some((t) => t?.contains(el));
       if (top) {
-        track(gsap.fromTo(top.querySelectorAll(".wk-back, .wk-nm, .wk-nl"), { y: 28, opacity: 0 },
-          { y: 0, opacity: 1, duration: 0.9, ease: "power3.out", stagger: 0.08, scrollTrigger: st(top, "top 98%") }));
-        const h1 = top.querySelector("h1");
+        const parts = tops.flatMap((t) => Array.from(t.querySelectorAll(".wk-back, .wk-nm, .wk-nl")));
+        if (parts.length) track(gsap.fromTo(parts, { y: 28, opacity: 0 }, { y: 0, opacity: 1, duration: 0.9, ease: "power3.out", stagger: 0.08, scrollTrigger: st(top, "top 98%") }));
+        const h1 = tops.map((t) => t.querySelector("h1")).find(Boolean);
         if (h1) track(gsap.fromTo(h1, { y: 70, opacity: 0 }, { y: 0, opacity: 1, duration: 1.1, ease: "power4.out", scrollTrigger: st(top, "top 98%") }));
       }
 
       // Text, facts, list rows and cards rise in.
-      all(TEXT).filter((el) => !top?.contains(el) && !el.parentElement?.closest(TEXT)).forEach((el) => {
+      all(TEXT).filter((el) => !inTop(el) && !el.parentElement?.closest(TEXT) && moving(el)).forEach((el) => {
         track(gsap.fromTo(el, { y: 36, opacity: 0 }, { y: 0, opacity: 1, duration: 0.95, ease: "power3.out", scrollTrigger: st(el) }));
       });
 
       // Pictures: mask open + image settle, then a light parallax drift on the real ones.
-      all(".wk-ph").forEach((ph) => {
+      all(".wk-ph").filter(moving).forEach((ph) => {
         const img = ph.querySelector("img");
         const t = st(ph, "top 88%");
         track(gsap.fromTo(ph, { clipPath: "inset(0 0 100% 0)" }, { clipPath: "inset(0 0 0% 0)", duration: 1.25, ease: "power3.inOut", scrollTrigger: t }));
         if (img) {
           track(gsap.fromTo(img, { scale: 1.16 }, { scale: 1, duration: 1.6, ease: "power3.out", scrollTrigger: t }));
-          drift.push(gsap.fromTo(img, { yPercent: -4 }, { yPercent: 4, ease: "none", scrollTrigger: { trigger: ph, start: "top bottom", end: "bottom top", scrub: true } }));
+          if (!ph.classList.contains("fit")) drift.push(gsap.fromTo(img, { yPercent: -4 }, { yPercent: 4, ease: "none", scrollTrigger: { trigger: ph, start: "top bottom", end: "bottom top", scrub: true } }));
         }
       });
 
