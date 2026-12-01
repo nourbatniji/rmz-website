@@ -182,11 +182,15 @@ export function ProjectEditor({ id, initial, updatedAt }: Props) {
           {isWebsite && (
             <>
               <p className="text-xs text-fg/55">
-                The preview beside the form shows every stage still, so each screen can be checked. To watch the full scroll sequence, save, then{" "}
-                <a className="font-semibold text-accent underline" href={`/admin/preview/project/${id}`} target="_blank" rel="noreferrer">
-                  open the saved version with motion ↗
+                The preview beside the form has two modes: <strong>Still</strong> shows every stage as a plate to inspect, <strong>Animated</strong> runs the real scroll sequence with your unsaved values. Full size:{" "}
+                <a className="font-semibold text-accent underline" href={`/admin/preview/project/${id}/live`} target="_blank" rel="noopener">
+                  animated preview of unsaved changes ↗
                 </a>{" "}
-                (drafts included; only signed-in editors can see it).
+                ·{" "}
+                <a className="font-semibold text-accent underline" href={`/admin/preview/project/${id}`} target="_blank" rel="noopener">
+                  saved version ↗
+                </a>{" "}
+                (drafts included; only signed-in editors can see them).
               </p>
               <WebsiteEditor body={v.body} onBody={(body) => edit({ ...v, body })} errors={errors} focus={websiteFocus} onFocus={setWebsiteFocus} />
             </>
@@ -212,7 +216,7 @@ export function ProjectEditor({ id, initial, updatedAt }: Props) {
         </Section>
       </div>
       <section aria-label="Live preview" className="hidden min-w-0 xl:sticky xl:top-36 xl:z-10 xl:block xl:self-start">
-        <ProjectLivePane project={preview} highlight={activeSlot} onSlotClick={jumpToSlot} websiteFocus={isWebsite ? websiteFocus : null} />
+        <ProjectLivePane project={preview} highlight={activeSlot} onSlotClick={jumpToSlot} websiteFocus={isWebsite ? websiteFocus : null} draftId={id} />
       </section>
       </div>
 

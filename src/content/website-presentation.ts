@@ -47,11 +47,11 @@ export type WebsiteSettings = {
   /** Width in CSS px that each viewport stands for: shown on the ruler and used for the true relative widths of the comparison. */
   widths: Record<Device, number>;
   motion: {
-    /** Scroll length of one stage, in % of the screen height. */
-    stepSvh: number;
-    /** Share of each stage (in %) that holds completely still for inspection. */
-    hold: number;
-    /** How long the machine takes to catch up with the scroll position, in ms. 0 = locked to the scroll. */
+    /** Scroll distance of each transition (desktop → tablet, tablet → mobile, → side by side, → next section), in % of the screen height. */
+    transitionSvh: number;
+    /** Scroll distance each settled stage holds completely still for inspection, in % of the screen height. */
+    holdSvh: number;
+    /** Smoothing only: how long the drawing takes to catch up with the scroll position, in ms. 0 = locked to the scroll. It never changes how much scrolling a transition takes. */
     smoothingMs: number;
   };
 };
@@ -69,13 +69,14 @@ export const WEBSITE_DEFAULTS: WebsiteSettings = {
   tablet: true,
   comparison: true,
   widths: { desktop: 1440, tablet: 834, mobile: 390 },
-  motion: { stepSvh: 110, hold: 30, smoothingMs: 0 },
+  // Prototype B: 110 svh per stage with ±0.3 of it held still → 44 svh of transition and 66 svh of stillness per stage.
+  motion: { transitionSvh: 44, holdSvh: 66, smoothingMs: 0 },
 };
 
 export const WIDTH_LIMITS: Record<Device, readonly [number, number]> = { desktop: [1024, 2560], tablet: [600, 1199], mobile: [320, 480] };
 export const MOTION_LIMITS = {
-  stepSvh: [70, 200],
-  hold: [10, 40],
+  transitionSvh: [20, 150],
+  holdSvh: [20, 150],
   smoothingMs: [0, 600],
 } as const satisfies Record<keyof WebsiteSettings["motion"], readonly [number, number]>;
 
@@ -106,11 +107,21 @@ export function resolveSettings(saved: unknown): WebsiteSettings {
     comparison: typeof s.comparison === "boolean" ? s.comparison : WEBSITE_DEFAULTS.comparison,
     widths,
     motion: {
-      stepSvh: clampInt(m.stepSvh, MOTION_LIMITS.stepSvh, WEBSITE_DEFAULTS.motion.stepSvh),
-      hold: clampInt(m.hold, MOTION_LIMITS.hold, WEBSITE_DEFAULTS.motion.hold),
+      transitionSvh: clampInt(m.transitionSvh, MOTION_LIMITS.transitionSvh, WEBSITE_DEFAULTS.motion.transitionSvh),
+      holdSvh: clampInt(m.holdSvh, MOTION_LIMITS.holdSvh, WEBSITE_DEFAULTS.motion.holdSvh),
       smoothingMs: clampInt(m.smoothingMs, MOTION_LIMITS.smoothingMs, WEBSITE_DEFAULTS.motion.smoothingMs),
     },
   };
+}
+
+/**
+ * Scroll geometry of the sequence. Each step between two stages is `hold/2 + transition + hold/2` long, so every stage
+ * (inside the sequence) holds still for exactly `holdSvh` and every transition takes exactly `transitionSvh` of scrolling.
+ * `holdShare` is the part of one step, at each end, that is still.
+ */
+export function motionGeometry(motion: WebsiteSettings["motion"]) {
+  const stepSvh = motion.holdSvh + motion.transitionSvh;
+  return { stepSvh, holdShare: motion.holdSvh / 2 / stepSvh };
 }
 
 /** A usable public website address (http/https with a real host name), normalised; anything else = null (no Visit action). */

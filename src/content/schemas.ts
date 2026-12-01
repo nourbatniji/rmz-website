@@ -241,8 +241,8 @@ export const websitePresentationSchema: z.ZodType<WebsitePresentation> = z.objec
         .object({ desktop: intIn("Desktop width", WIDTH_LIMITS.desktop), tablet: intIn("Tablet width", WIDTH_LIMITS.tablet), mobile: intIn("Mobile width", WIDTH_LIMITS.mobile) })
         .refine((w) => w.desktop > w.tablet && w.tablet > w.mobile, "Desktop must be wider than tablet, and tablet wider than mobile"),
       motion: z.object({
-        stepSvh: intIn("Scroll distance", MOTION_LIMITS.stepSvh),
-        hold: intIn("Inspection hold", MOTION_LIMITS.hold),
+        transitionSvh: intIn("Transition distance", MOTION_LIMITS.transitionSvh),
+        holdSvh: intIn("Inspection hold", MOTION_LIMITS.holdSvh),
         smoothingMs: intIn("Transition smoothing", MOTION_LIMITS.smoothingMs),
       }),
     })

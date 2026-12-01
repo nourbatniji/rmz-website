@@ -35,18 +35,19 @@
 .wsv-layer { position: absolute; left: 0; top: 0; overflow: hidden; transform-origin: 50% 50%; visibility: hidden; }
 .wsv-scan { position: absolute; z-index: 3; left: -14px; right: -14px; top: 0; height: 0; border-top: 3px solid var(--color-red); pointer-events: none; opacity: 0; }
 .wsv-scan::after { content: "Reflow"; position: absolute; right: 0; top: -3px; padding: 3px 6px; background: var(--color-red); color: var(--color-cream); font: 700 9px var(--font-sans); letter-spacing: 0.16em; text-transform: uppercase; }
-.wsv-lineup { position: absolute; z-index: 1; inset: 0; display: flex; justify-content: center; align-items: center; padding: 0 3% 18px; visibility: hidden; opacity: 0; }
-.wsv-lrow { display: flex; align-items: flex-end; gap: 28px; }
+.wsv-lineup { position: absolute; z-index: 1; inset: 0; display: flex; justify-content: center; align-items: center; padding: 0 3%; visibility: hidden; opacity: 0; }
+/* Prototype B: true relative widths, bottoms aligned. Phones: desktop on top, the other viewports below (sizes set in JS). */
+.wsv-lrow { display: flex; flex-wrap: nowrap; justify-content: center; align-items: flex-end; gap: 12px 28px; }
 .wsv-fig { position: relative; flex: none; }
 .wsv-fig .wsv-shot { position: absolute; inset: 0; }
 .wsv-fig figcaption { position: absolute; left: 0; top: calc(100% + 8px); font-size: 10px !important; white-space: nowrap; }
-.wsv-cap { min-width: 0; min-height: 84px; display: flex; align-items: center; gap: 8px 24px; flex-wrap: wrap; padding: 8px 0; }
+/* Fixed height, so the bench (and every frame in it) keeps its size from stage to stage and section to section. */
+.wsv-cap { min-width: 0; height: 84px; overflow: hidden; display: flex; align-items: center; gap: 8px 24px; flex-wrap: nowrap; padding: 8px 0; }
 .wsv-cap > * { transition: opacity 0.3s; }
 .wsv-cap:not(.on) > * { opacity: 0.3; }
 .wsv-capk { white-space: nowrap; }
-.wsv-cap .wsv-note { flex: 1; min-width: 220px; }
-.wsv-capbtns { display: flex; gap: 8px; flex-wrap: wrap; }
-.wsv-swipe { flex-basis: 100%; opacity: 0.7; }
+.wsv-cap .wsv-note { flex: 1; min-width: 220px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.wsv-capbtns { display: flex; gap: 8px; flex-wrap: nowrap; flex: none; }
 
 /* Wide screens: the comparison keeps true relative widths, bottoms aligned (sizes set in JS). */
 /* Phones: a deliberate layout — the comparison is a native horizontal swipe row of equal-height frames (mobile first), so nothing is shrunk to a sliver. */
@@ -57,12 +58,11 @@
   .wsv-chip { height: 32px; padding: 0 11px; font-size: 10px; }
   .wsv-states { justify-content: space-between; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .wsv-states button { height: 30px; padding: 0 4px; font-size: 10px; letter-spacing: 0.1em; white-space: nowrap; }
-  .wsv-lineup { justify-content: flex-start; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; padding: 0 var(--gutter) 18px; scrollbar-width: none; }
-  .wsv-lrow { gap: 12px; padding-right: var(--gutter); }
-  .wsv-lineup::-webkit-scrollbar { display: none; }
-  .wsv-lineup .wsv-fig { scroll-snap-align: start; }
-  .wsv-cap { min-height: 118px; align-content: center; gap: 6px 12px; }
-  .wsv-cap .wsv-note { flex-basis: 100%; order: 3; font-size: 13px; min-width: 0; }
+  .wsv-lrow { flex-wrap: wrap; gap: 12px; }
+  .wsv-cap { height: 118px; flex-wrap: wrap; align-content: center; gap: 6px 12px; }
+  .wsv-cap .wsv-note { flex-basis: 100%; order: 3; font-size: 13px; min-width: 0; -webkit-line-clamp: 2; }
+  .wsv-capbtns { flex: 1 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .wsv-capbtns::-webkit-scrollbar { display: none; }
   .wsv-capbtns .wsv-btn { height: 30px; padding: 0 10px; font-size: 10px; }
 }
 
@@ -100,3 +100,6 @@
 .wsv-inspect-bar p { margin: 0; font-size: 11px; }
 .wsv-inspect-body { flex: 1; overflow: auto; overscroll-behavior: contain; display: grid; place-items: start center; padding: 16px; }
 .wsv-inspect-body img { display: block; max-width: none; height: auto; }
+/* A screenshot that failed to load: the frame keeps its size; this plate fills it. */
+.wsv-missing { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 8%; color: rgb(243 232 204 / 0.62); background: repeating-linear-gradient(-45deg, rgb(243 232 204 / 0.045) 0 10px, transparent 10px 20px), #121211; }
+.wsv-missing .t-meta { line-height: 1.6; }

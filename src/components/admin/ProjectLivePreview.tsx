@@ -21,7 +21,7 @@ html,body{background:#0f0f0e}
 `;
 
 /** Runs INSIDE the preview iframe: draws the real project page from whatever the editor last sent. Links are inert; pictures are tagged and clickable. */
-export function ProjectLivePreview() {
+export function ProjectLivePreview({ motion = false }: { /** Animated mode: the real page with its motion (no picture tags, no click-to-jump). */ motion?: boolean }) {
   const [project, setProject] = useState<WorkProject | null>(null);
   /** Website presentation: the stage opened in the editor (outlined, and scrolled into view). */
   const [websiteFocus, setWebsiteFocus] = useState<string | null>(null);
@@ -54,6 +54,7 @@ export function ProjectLivePreview() {
       }
     };
     const onClick = (e: MouseEvent) => {
+      if (motion) return;
       const slot = (e.target as Element | null)?.closest?.("[data-slot]");
       if (!slot) return;
       e.preventDefault();
@@ -68,7 +69,7 @@ export function ProjectLivePreview() {
       document.removeEventListener("click", onClick, true);
       if (settle.current) clearTimeout(settle.current);
     };
-  }, []);
+  }, [motion]);
 
   // Tell the preview box how tall the page is, so it can scroll the whole page itself.
   const root = useRef<HTMLDivElement>(null);
@@ -96,9 +97,9 @@ export function ProjectLivePreview() {
     (window as unknown as { __rmzPaint?: (s: boolean) => void }).__rmzPaint?.(false);
   }, [project]);
 
-  // Bring the opened website stage into view (the editor's preview box scrolls the whole page).
+  // Bring the opened website stage into view (the editor's preview box scrolls the whole page). Animated mode: the presentation jumps to that stage itself.
   useEffect(() => {
-    if (!websiteFocus) return;
+    if (!websiteFocus || motion) return;
     const t = window.setTimeout(() => {
       const el = Array.from(document.querySelectorAll<HTMLElement>("[data-stage]")).find((n) => n.dataset.stage === websiteFocus);
       if (!el) return;
@@ -106,13 +107,13 @@ export function ProjectLivePreview() {
       window.parent.postMessage({ type: "rmz-scroll-to", top: r.top + window.scrollY, height: r.height }, window.location.origin);
     }, 60);
     return () => window.clearTimeout(t);
-  }, [websiteFocus, project]);
+  }, [websiteFocus, project, motion]);
 
   if (!project) return <div className="min-h-screen" style={{ background: "#0f0f0e" }} />;
   return (
     <div ref={root} onClickCapture={(e) => (e.target as Element).closest("a") && e.preventDefault()}>
-      <style>{SLOT_CSS}</style>
-      <ProjectCase project={project} prev={project} next={project} contact={{ label: "Contact", href: "#" }} seed={0} editing websiteFocus={websiteFocus} />
+      <style>{motion ? "html,body{background:#0f0f0e}" : SLOT_CSS}</style>
+      <ProjectCase project={project} prev={project} next={project} contact={{ label: "Contact", href: "#" }} seed={0} editing={!motion} websiteFocus={websiteFocus} />
     </div>
   );
 }

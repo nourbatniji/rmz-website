@@ -8,6 +8,7 @@ import {
   hasShot,
   MOTION_LIMITS,
   newSection,
+  planSequence,
   resolveSettings,
   safeWebsiteUrl,
   SECTION_LIMIT,
@@ -46,7 +47,11 @@ export function WebsiteEditor({ body, onBody, errors, focus, onFocus }: Props) {
     tablet: raw?.tablet ?? WEBSITE_DEFAULTS.tablet,
     comparison: raw?.comparison ?? WEBSITE_DEFAULTS.comparison,
     widths: { ...WEBSITE_DEFAULTS.widths, ...raw?.widths },
-    motion: { ...WEBSITE_DEFAULTS.motion, ...raw?.motion },
+    motion: {
+      transitionSvh: raw?.motion?.transitionSvh ?? WEBSITE_DEFAULTS.motion.transitionSvh,
+      holdSvh: raw?.motion?.holdSvh ?? WEBSITE_DEFAULTS.motion.holdSvh,
+      smoothingMs: raw?.motion?.smoothingMs ?? WEBSITE_DEFAULTS.motion.smoothingMs,
+    },
   };
   const sections = website.sections;
   const [open, setOpen] = useState<string | null>(null);
@@ -152,7 +157,7 @@ export function WebsiteEditor({ body, onBody, errors, focus, onFocus }: Props) {
       </div>
 
       {/* ── Presentation settings ── */}
-      <SettingsPanel settings={editable} usingDefaults={!website.settings} errors={errors} onChange={setSettings} onReset={() => setResetting(true)} />
+      <SettingsPanel stageCount={planSequence(website, settings).steps.length} settings={editable} usingDefaults={!website.settings} errors={errors} onChange={setSettings} onReset={() => setResetting(true)} />
 
       <ConfirmDialog
         open={!!removing}
@@ -267,16 +272,16 @@ function Toggle({ label, help, checked, onChange }: { label: string; help: strin
   );
 }
 
-function SettingsPanel({ settings, usingDefaults, errors, onChange, onReset }: { settings: WebsiteSettings; usingDefaults: boolean; errors: Errors; onChange: (s: WebsiteSettings) => void; onReset: () => void }) {
+function SettingsPanel({ stageCount, settings, usingDefaults, errors, onChange, onReset }: { stageCount: number; settings: WebsiteSettings; usingDefaults: boolean; errors: Errors; onChange: (s: WebsiteSettings) => void; onReset: () => void }) {
   const uid = useId();
   const m = settings.motion;
   const setMotion = (k: keyof WebsiteSettings["motion"], v: number) => onChange({ ...settings, motion: { ...m, [k]: v } });
   const widthErr = errors["website.settings.widths"] ?? DEVICES.map((d) => errors[`website.settings.widths.${d}`]).find(Boolean);
   const ordered = settings.widths.desktop > settings.widths.tablet && settings.widths.tablet > settings.widths.mobile;
   const motion: { k: keyof WebsiteSettings["motion"]; label: string; unit: string; help: string }[] = [
-    { k: "stepSvh", label: "Scroll distance per stage", unit: "% of screen", help: "How far the visitor scrolls from one stage to the next." },
-    { k: "hold", label: "Inspection hold", unit: "% of each stage", help: "Part of each stage that stays perfectly still so the screen can be read." },
-    { k: "smoothingMs", label: "Transition smoothing", unit: "ms", help: "How long the machine takes to catch up with the scroll. 0 = locked to the scroll (approved)." },
+    { k: "transitionSvh", label: "Transition distance", unit: "% of screen height", help: "How much scrolling each transition takes (the turn to tablet, the narrowing to mobile, the move to side by side, the next section). More = a slower change." },
+    { k: "holdSvh", label: "Inspection hold", unit: "% of screen height", help: "How much scrolling each settled stage stays perfectly still, so the screen can be read." },
+    { k: "smoothingMs", label: "Transition smoothing", unit: "ms", help: "Only softens how the drawing follows the scroll; it does not change the distances above. 0 = locked to the scroll (approved)." },
   ];
   return (
     <section className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 rounded-2xl border border-fg/10 bg-fg/[0.025] p-3" aria-labelledby={`${uid}-h`}>
@@ -330,6 +335,11 @@ function SettingsPanel({ settings, usingDefaults, errors, onChange, onReset }: {
             </div>
           );
         })}
+        {stageCount > 1 && Number.isFinite(m.transitionSvh) && Number.isFinite(m.holdSvh) && (
+          <p className="rounded-md bg-fg/[0.05] px-2.5 py-1.5 text-[11px] text-fg/60">
+            This presentation: {stageCount} stages, {stageCount - 1} transitions → about {((stageCount - 1) * (m.transitionSvh + m.holdSvh) / 100 + 1).toFixed(1)} screens of scrolling ({stageCount - 1} × {m.transitionSvh}% moving, each stage still for {m.holdSvh}%).
+          </p>
+        )}
       </div>
     </section>
   );

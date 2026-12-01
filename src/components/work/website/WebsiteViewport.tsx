@@ -1,8 +1,9 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import {
   DEVICE_LABEL,
+  motionGeometry,
   planSequence,
   resolveSettings,
   stageKey,
@@ -21,11 +22,13 @@ import "./website-viewport.css";
  * Every visible section runs through the viewports that have a screenshot:
  *   desktop → the composition turns a quarter (landscape becomes portrait) and a red scan line redraws it as the real tablet layout;
  *   tablet (or desktop) → calipers close in and the scan redraws the real mobile layout;
- *   then the screenshots sit side by side (true relative widths on wide screens; a swipeable row of equal-height frames on phones).
+ *   then the screenshots sit side by side at their true relative widths (on phones, as in B: the desktop on top, the others below).
  * Moving to the next section re-renders the frame with the same scan line.
  * Natural scrolling only: a tall track with a sticky stage, read with passive listeners. Each stage holds still for inspection.
- * With reduced motion (and in the dashboard preview) the same content is drawn as a complete static presentation.
+ * With reduced motion (and in the dashboard's still preview) the same content is drawn as a complete static presentation.
  * A screenshot is never resized out of proportion: it fills its viewport frame (cover, with a crop position) or is shown whole (contain).
+ * The sequence is planned from the saved data only. A screenshot that fails to load keeps its stage and its frame
+ * (the geometry never changes mid-scroll); the frame shows a quiet "screenshot unavailable" plate instead.
  */
 
 const useIso = typeof window !== "undefined" ? useLayoutEffect : useEffect;
@@ -50,42 +53,48 @@ const useNarrow = () => useSyncExternalStore(subResize, () => window.innerWidth 
 
 const shotStyle = (s: WebsiteShot): CSSProperties => ({ objectFit: s.fit === "contain" ? "contain" : "cover", objectPosition: `${s.x ?? 50}% ${s.y ?? 0}%` });
 
-/** A screenshot that fails to load is reported here; the sequence is then planned without it (that stage is skipped, never shown broken). */
-const FailContext = createContext<(src: string) => void>(() => {});
-
-function ShotImg({ shot, eager, sizes }: { shot: WebsiteShot; eager?: boolean; sizes: string }) {
-  const fail = useContext(FailContext);
+/**
+ * One screenshot inside a frame that is already sized by its viewport (the image never sizes anything).
+ * If it fails to load (also when that happened before hydration), a fallback plate fills the same frame.
+ */
+function ShotImg({ shot, device, width, eager, sizes }: { shot: WebsiteShot; device: Device; width: number; eager?: boolean; sizes: string }) {
+  const [failed, setFailed] = useState<string | null>(null);
+  const ref = useRef<HTMLImageElement>(null);
+  useEffect(() => {
+    const img = ref.current;
+    if (img && img.complete && img.naturalWidth === 0 && img.currentSrc) setFailed(shot.src);
+  }, [shot.src]);
+  if (failed === shot.src) return <ShotMissing device={device} width={width} />;
   return (
     // eslint-disable-next-line @next/next/no-img-element -- screenshot inside a fixed-shape viewport frame (object-fit keeps its proportions)
-    <img src={shot.src} alt={shot.alt} width={shot.width} height={shot.height} sizes={sizes} loading={eager ? "eager" : "lazy"} decoding="async" draggable={false} style={shotStyle(shot)} onError={() => fail(shot.src)} />
+    <img ref={ref} src={shot.src} alt={shot.alt} width={shot.width} height={shot.height} sizes={sizes} loading={eager ? "eager" : "lazy"} decoding="async" draggable={false} style={shotStyle(shot)} onError={() => setFailed(shot.src)} />
+  );
+}
+
+function ShotMissing({ device, width }: { device: Device; width: number }) {
+  return (
+    <span className="wsv-missing" role="img" aria-label={`${DEVICE_LABEL[device]} screenshot unavailable`}>
+      <span className="t-meta">
+        {DEVICE_LABEL[device]} · {width}
+        <br />
+        Screenshot unavailable
+      </span>
+    </span>
   );
 }
 
 export function WebsiteViewport({ website, projectName, editing = false, focus = null }: { website: WebsitePresentation; projectName: string; editing?: boolean; focus?: string | null }) {
   const reduced = useReducedMotion();
-  const [failed, setFailed] = useState<ReadonlySet<string>>(() => new Set());
-  const onFail = useCallback((src: string) => setFailed((f) => (f.has(src) ? f : new Set(f).add(src))), []);
   const settings = useMemo(() => resolveSettings(website.settings), [website.settings]);
-  const usable = useMemo<WebsitePresentation>(
-    () =>
-      failed.size
-        ? { ...website, sections: website.sections.map((s) => ({ ...s, shots: Object.fromEntries(Object.entries(s.shots ?? {}).map(([d, v]) => [d, v && failed.has(v.src) ? null : v])) })) }
-        : website,
-    [website, failed],
-  );
-  const plan = useMemo(() => planSequence(usable, settings), [usable, settings]);
+  const plan = useMemo(() => planSequence(website, settings), [website, settings]);
   if (!plan.steps.length) return null;
   const label = `${projectName} website — viewports`;
-  // The machine is keyed by its sequence, so a re-planned sequence starts from a clean state.
+  // The machine is keyed by its sequence (it only changes when the data changes, e.g. while editing), so a new sequence starts from a clean state.
   const sig = plan.steps.map((s) => (s.kind === "device" ? `${s.sec}${s.device[0]}` : `${s.sec}c`)).join(".");
-  return (
-    <FailContext.Provider value={onFail}>
-      {editing || reduced || plan.steps.length === 1 ? (
-        <WebsiteStatic plan={plan.sections} settings={settings} label={label} focus={focus} editing={editing} />
-      ) : (
-        <WebsiteMachine key={sig} plan={plan.sections} steps={plan.steps} settings={settings} label={label} />
-      )}
-    </FailContext.Provider>
+  return editing || reduced || plan.steps.length === 1 ? (
+    <WebsiteStatic plan={plan.sections} settings={settings} label={label} focus={focus} editing={editing} />
+  ) : (
+    <WebsiteMachine key={sig} plan={plan.sections} steps={plan.steps} settings={settings} label={label} focus={focus} />
   );
 }
 
@@ -117,11 +126,22 @@ function InspectDialog({ shot, device, title, width, onClose }: { shot: WebsiteS
         </button>
       </div>
       <div className="wsv-inspect-body">
-        {/* eslint-disable-next-line @next/next/no-img-element -- the whole screenshot at its logical width */}
-        <img src={shot.src} alt={shot.alt} style={{ width }} />
+        <InspectImg shot={shot} device={device} width={width} />
       </div>
     </dialog>
   );
+}
+
+function InspectImg({ shot, device, width }: { shot: WebsiteShot; device: Device; width: number }) {
+  const [failed, setFailed] = useState(false);
+  if (failed)
+    return (
+      <div className="wsv-shot" style={{ width: Math.min(width, 900), aspectRatio: `1 / ${VIEW_RATIO[device]}` }}>
+        <ShotMissing device={device} width={width} />
+      </div>
+    );
+  // eslint-disable-next-line @next/next/no-img-element -- the whole screenshot at its logical width
+  return <img src={shot.src} alt={shot.alt} style={{ width }} onError={() => setFailed(true)} />;
 }
 
 // ── Static presentation: reduced motion, a single stage, and the dashboard preview (every stage as an inspectable plate) ──
@@ -144,7 +164,7 @@ function WebsiteStatic({ plan, settings, label, focus, editing }: { plan: Planne
               return (
                 <figure key={d} className={`wsv-plate is-${d} ${focus === key ? "is-focus" : ""}`} data-stage={key}>
                   <div className="wsv-shot" style={{ aspectRatio: `1 / ${VIEW_RATIO[d]}` }}>
-                    <ShotImg shot={shot} sizes={d === "desktop" ? "(max-width: 767px) 100vw, 70vw" : "(max-width: 767px) 80vw, 30vw"} />
+                    <ShotImg shot={shot} device={d} width={settings.widths[d]} sizes={d === "desktop" ? "(max-width: 767px) 100vw, 70vw" : "(max-width: 767px) 80vw, 30vw"} />
                   </div>
                   <figcaption className="t-meta">
                     {editing && <span className="wsv-stagetag">Stage · </span>}
@@ -179,7 +199,7 @@ function CompareRow({ section, devices, settings }: { section: PlannedSection["s
       {devices.map((d) => (
         <figure key={d} className="wsv-cmpfig" style={{ flexGrow: settings.widths[d], ["--wsv-swipe-w" as string]: `calc(var(--wsv-swipe-h) / ${VIEW_RATIO[d]})` }}>
           <div className="wsv-shot" style={{ aspectRatio: `1 / ${VIEW_RATIO[d]}` }}>
-            <ShotImg shot={section.shots[d] as WebsiteShot} sizes="(max-width: 767px) 70vw, 40vw" />
+            <ShotImg shot={section.shots[d] as WebsiteShot} device={d} width={settings.widths[d]} sizes="(max-width: 767px) 70vw, 40vw" />
           </div>
           <figcaption className="t-meta">
             {DEVICE_LABEL[d]} · {settings.widths[d]}
@@ -194,11 +214,11 @@ function CompareRow({ section, devices, settings }: { section: PlannedSection["s
 type Box = { w: number; h: number };
 type Rect = { x: number; y: number; w: number; h: number }; // x/y = centre, in bench coordinates
 
-function WebsiteMachine({ plan, steps, settings, label }: { plan: PlannedSection[]; steps: Step[]; settings: WebsiteSettings; label: string }) {
+function WebsiteMachine({ plan, steps, settings, label, focus }: { plan: PlannedSection[]; steps: Step[]; settings: WebsiteSettings; label: string; focus: string | null }) {
   const narrow = useNarrow();
   const inspect = useInspect();
   const N = steps.length;
-  const HOLD = settings.motion.hold / 100;
+  const { stepSvh, holdShare: HOLD } = motionGeometry(settings.motion);
   const track = useRef<HTMLDivElement>(null);
   const bench = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLDivElement>(null);
@@ -233,20 +253,37 @@ function WebsiteMachine({ plan, steps, settings, label }: { plan: PlannedSection
     [narrow],
   );
 
-  /** Lineup figure sizes: wide = true relative widths, bottoms aligned; narrow = equal height (a swipeable row). */
+  /**
+   * Lineup figure sizes, as prototype B: true relative widths (the configured widths, each frame in its viewport shape).
+   * Wide: one row, bottoms aligned, up to 78 % of the bench height. Phones: the desktop across the top, the other viewports below it.
+   */
   const sizeLineups = useCallback(() => {
     const { W, H } = size.current;
+    const w = settings.widths;
+    const hOf = (d: Device) => w[d] * VIEW_RATIO[d];
     plan.forEach(({ section, devices }, si) => {
       if (!lineups.current[si]) return;
-      const gap = narrow ? 12 : 28;
-      const s = narrow ? 0 : Math.min((W * 0.94 - gap * (devices.length - 1)) / devices.reduce((a, d) => a + settings.widths[d], 0), (H * 0.74) / Math.max(...devices.map((d) => settings.widths[d] * VIEW_RATIO[d])));
+      const sizes = new Map<Device, Box>();
+      const stack = narrow && devices.includes("desktop") && devices.length > 1;
+      if (!stack) {
+        const gap = narrow ? 12 : 28;
+        const s = Math.min((W * 0.94 - gap * (devices.length - 1)) / devices.reduce((a, d) => a + w[d], 0), (H * 0.78) / Math.max(...devices.map(hOf)));
+        for (const d of devices) sizes.set(d, { w: w[d] * s, h: hOf(d) * s });
+      } else {
+        const gap = 12;
+        const rest = devices.filter((d) => d !== "desktop");
+        const sTop = (W * 0.94) / w.desktop;
+        const topH = hOf("desktop") * sTop;
+        const sBot = Math.min((W * 0.94 - gap * (rest.length - 1)) / rest.reduce((a, d) => a + w[d], 0), (H * 0.94 - topH - gap) / Math.max(...rest.map(hOf)));
+        sizes.set("desktop", { w: w.desktop * sTop, h: topH });
+        for (const d of rest) sizes.set(d, { w: w[d] * sBot, h: hOf(d) * sBot });
+      }
       for (const d of devices) {
         const f = figs.current[`${section.id}:${d}`];
-        if (!f) continue;
-        const h = narrow ? H * 0.78 : settings.widths[d] * VIEW_RATIO[d] * s;
-        const w = narrow ? h / VIEW_RATIO[d] : settings.widths[d] * s;
-        f.style.width = `${w}px`;
-        f.style.height = `${h}px`;
+        const b = sizes.get(d);
+        if (!f || !b) continue;
+        f.style.width = `${b.w}px`;
+        f.style.height = `${b.h}px`;
       }
     });
   }, [plan, narrow, settings.widths]);
@@ -441,12 +478,26 @@ function WebsiteMachine({ plan, steps, settings, label }: { plan: PlannedSection
     draw(shown.current);
   }, [reach]);
 
-  const go = (idx: number) => {
+  const go = (idx: number, behavior: ScrollBehavior = "smooth") => {
     const el = track.current;
     if (!el) return;
     const top = el.getBoundingClientRect().top + window.scrollY;
-    window.scrollTo({ top: top + (el.offsetHeight - window.innerHeight) * (idx / (N - 1)), behavior: "smooth" });
+    window.scrollTo({ top: top + (el.offsetHeight - window.innerHeight) * (idx / (N - 1)), behavior });
   };
+
+  // Dashboard animated preview: opening a stage in the editor jumps straight to it (no replay of the sequence before it).
+  useEffect(() => {
+    if (!focus) return;
+    const idx = steps.findIndex((s) => stageKey(plan[s.sec].section.id, s.kind === "device" ? s.device : "compare") === focus);
+    if (idx < 0) return;
+    const t = window.setTimeout(() => {
+      go(idx, "instant");
+      target.current = shown.current = idx; // land settled, without catching up through the stages in between
+      draw(idx);
+    }, 30);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the editor opens another stage
+  }, [focus]);
 
   const cur = steps[Math.min(N - 1, active)];
   const curSec = plan[cur.sec];
@@ -454,7 +505,7 @@ function WebsiteMachine({ plan, steps, settings, label }: { plan: PlannedSection
 
   return (
     <div className="wsv wsv-machine" role="group" aria-label={label}>
-      <div ref={track} className="wsv-track" style={{ height: `calc(100svh + ${(N - 1) * settings.motion.stepSvh}svh)` }}>
+      <div ref={track} className="wsv-track" style={{ height: `calc(100svh + ${(N - 1) * stepSvh}svh)` }}>
         <div className="wsv-stage">
           <div className="wsv-bar">
             {plan.length > 1 && (
@@ -489,7 +540,7 @@ function WebsiteMachine({ plan, steps, settings, label }: { plan: PlannedSection
               {steps.map((s, idx) =>
                 s.kind !== "device" ? null : (
                   <div key={idx} ref={(el) => void (layers.current[idx] = el)} className="wsv-layer">
-                    {idx <= reach && <ShotImg shot={plan[s.sec].section.shots[s.device] as WebsiteShot} eager={idx === 0} sizes={s.device === "desktop" ? "(max-width: 767px) 94vw, 80vw" : "(max-width: 767px) 94vw, 40vw"} />}
+                    {idx <= reach && <ShotImg shot={plan[s.sec].section.shots[s.device] as WebsiteShot} device={s.device} width={settings.widths[s.device]} eager={idx === 0} sizes={s.device === "desktop" ? "(max-width: 767px) 94vw, 80vw" : "(max-width: 767px) 94vw, 40vw"} />}
                   </div>
                 ),
               )}
@@ -499,9 +550,9 @@ function WebsiteMachine({ plan, steps, settings, label }: { plan: PlannedSection
               !settings.comparison || devices.length < 2 ? null : (
                 <div key={section.id} ref={(el) => void (lineups.current[si] = el)} className="wsv-lineup" aria-hidden={!(cur.kind === "compare" && cur.sec === si)}>
                   <div className="wsv-lrow">
-                  {(narrow ? [...devices].reverse() : devices).map((d) => (
+                  {devices.map((d) => (
                     <figure key={d} ref={(el) => void (figs.current[`${section.id}:${d}`] = el)} className="wsv-fig" data-device={d}>
-                      <div className="wsv-shot">{sectionStart(si) <= reach && <ShotImg shot={section.shots[d] as WebsiteShot} sizes="(max-width: 767px) 70vw, 40vw" />}</div>
+                      <div className="wsv-shot">{sectionStart(si) <= reach && <ShotImg shot={section.shots[d] as WebsiteShot} device={d} width={settings.widths[d]} sizes="(max-width: 767px) 70vw, 40vw" />}</div>
                       <figcaption className="t-meta">
                         {DEVICE_LABEL[d]} · {settings.widths[d]}
                       </figcaption>
@@ -532,7 +583,6 @@ function WebsiteMachine({ plan, steps, settings, label }: { plan: PlannedSection
                 </button>
               ))}
             </div>
-            {narrow && cur.kind === "compare" && <p className="t-meta wsv-swipe">Swipe the row to compare →</p>}
           </div>
         </div>
       </div>
