@@ -66,7 +66,8 @@ export function ProjectCase({ project: p, prev, next, contact, editing, websiteF
     );
   };
   // A block whose every part was deleted, or that was hidden, is left off the page.
-  const layout = resolveLayout(p.layout).filter((b) => b.show && !blockIsEmpty(b.id, p.category, hidden));
+  // The website presentation lives in the hero block: deleting the standard main image (a part of that block) never removes it.
+  const layout = resolveLayout(p.layout).filter((b) => b.show && ((b.id === "hero" && !!site) || !blockIsEmpty(b.id, p.category, hidden)));
   // Numbered headings count only the blocks that are shown, so hiding one never leaves a gap (01, 02, 04…).
   const numbered: BlockId[] = ["brief", "idea", "execution", "outcome", "credits"];
   const order = layout.filter((b) => numbered.includes(b.id)).map((b) => b.id);
