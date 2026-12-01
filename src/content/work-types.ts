@@ -1,4 +1,5 @@
 import type { ImageRef } from "./types";
+import type { PresentationType, WebsitePresentation } from "./website-presentation";
 
 /**
  * Typed content contract for the Work section (archive + project pages).
@@ -43,6 +44,10 @@ export type WorkProject = {
   video?: { src: string } | null;
   /** Replacements for the page's fixed wording, by id (see `fixedTextsOf` in src/lib/work-layout.ts). */
   texts?: Record<string, string>;
+  /** How the page presents the work. Missing = "standard". */
+  presentation?: PresentationType;
+  /** Content of the "Website — Viewport Machine" presentation (see src/content/website-presentation.ts). */
+  website?: WebsitePresentation;
 };
 
 export type WorkContent = {

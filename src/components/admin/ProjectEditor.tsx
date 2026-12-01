@@ -5,6 +5,7 @@ import { deleteProject, saveProject } from "@/lib/admin/project-actions";
 import { EditorBar } from "./EditorBar";
 import { FieldShell, inputCls } from "./form/FormFields";
 import { PROJECT_CATEGORIES } from "./form/section-specs";
+import { PRESENTATIONS, type PresentationType } from "@/content/website-presentation";
 import { PageContent } from "./PageContent";
 import { PageLayoutEditor } from "./PageLayoutEditor";
 import { toPreviewProject } from "./project-preview";
@@ -14,6 +15,7 @@ import { card, ConfirmDialog, menuItem, MoreMenu, primaryBtn, secondaryBtn, type
 import { UndoRedo } from "./UndoRedo";
 import { useHistory } from "./useHistory";
 import { useUnsavedGuard } from "./useUnsavedGuard";
+import { WebsiteEditor } from "./website/WebsiteEditor";
 
 type Initial = { name: string; slug: string; category: string; status: "draft" | "published"; body: Obj };
 type Props = { id: string; initial: Initial; updatedAt: string };
@@ -62,6 +64,17 @@ export function ProjectEditor({ id, initial, updatedAt }: Props) {
   };
   useUnsavedGuard(dirty);
   const preview = useMemo(() => toPreviewProject(v), [v]);
+  /** Presentation type; older projects have none = the standard page. */
+  const presentation: PresentationType = v.body.presentation === "website-viewport" ? "website-viewport" : "standard";
+  const isWebsite = presentation === "website-viewport";
+  /** The website stage open in the editor, shown (outlined) in the preview without replaying the sequence. */
+  const [websiteFocus, setWebsiteFocus] = useState<string | null>(null);
+  const setPresentation = (next: PresentationType) => {
+    const body: Obj = { ...v.body, presentation: next };
+    // Switching to the website presentation for the first time starts an empty one; switching back keeps it saved, unused.
+    if (next === "website-viewport" && !body.website) body.website = { url: "", visitLabel: "", sections: [] };
+    edit({ ...v, body });
+  };
 
   const edit = (next: Initial) => {
     hist.set(next);
@@ -156,15 +169,39 @@ export function ProjectEditor({ id, initial, updatedAt }: Props) {
           </FieldShell>
         </Section>
 
-        <Section n={2} title="Page content" hint="Everything on the page, top to bottom, in the same order as the preview. Each picture's number and name match the red tag on it in the preview. To reorder blocks, use Page layout below.">
-          <PageContent body={v.body} category={v.category} onBody={(body) => edit({ ...v, body })} errors={errors} onActive={setActiveSlot} flashId={flashSlot} />
+        <Section n={2} title="Presentation" hint="How the project page presents the work. Switching keeps everything you entered for the other presentation.">
+          <FieldShell label="Presentation type" error={errors.presentation} htmlFor="p-presentation" help={PRESENTATIONS.find((x) => x.value === presentation)?.about}>
+            <select id="p-presentation" className={inputCls} value={presentation} onChange={(e) => setPresentation(e.target.value as PresentationType)}>
+              {PRESENTATIONS.map((x) => (
+                <option key={x.value} value={x.value}>
+                  {x.label}
+                </option>
+              ))}
+            </select>
+          </FieldShell>
+          {isWebsite && (
+            <>
+              <p className="text-xs text-fg/55">
+                The preview beside the form shows every stage still, so each screen can be checked. To watch the full scroll sequence, save, then{" "}
+                <a className="font-semibold text-accent underline" href={`/admin/preview/project/${id}`} target="_blank" rel="noreferrer">
+                  open the saved version with motion ↗
+                </a>{" "}
+                (drafts included; only signed-in editors can see it).
+              </p>
+              <WebsiteEditor body={v.body} onBody={(body) => edit({ ...v, body })} errors={errors} focus={websiteFocus} onFocus={setWebsiteFocus} />
+            </>
+          )}
         </Section>
 
-        <Section n={3} title="Page layout" hint="Choose what appears on this project's page and in what order. Drag the dots handle to move a block. Hide a block to leave it off completely, or open “Edit parts” to keep, delete or change single pictures and paragraphs.">
-          <PageLayoutEditor body={v.body} category={v.category} onBody={(body) => edit({ ...v, body })} />
+        <Section n={3} title="Page content" hint="Everything on the page, top to bottom, in the same order as the preview. Each picture's number and name match the red tag on it in the preview. To reorder blocks, use Page layout below.">
+          <PageContent body={v.body} category={v.category} onBody={(body) => edit({ ...v, body })} errors={errors} onActive={setActiveSlot} flashId={flashSlot} website={isWebsite} />
         </Section>
 
-        <Section n={4} title="Visibility and publishing">
+        <Section n={4} title="Page layout" hint="Choose what appears on this project's page and in what order. Drag the dots handle to move a block. Hide a block to leave it off completely, or open “Edit parts” to keep, delete or change single pictures and paragraphs.">
+          <PageLayoutEditor body={v.body} category={v.category} onBody={(body) => edit({ ...v, body })} website={isWebsite} />
+        </Section>
+
+        <Section n={5} title="Visibility and publishing">
           <FieldShell label="Who can see this project?" help="Draft projects never appear on the website. Published projects appear in the work archive and on their own page." error={errors._status} htmlFor="p-status">
             <select id="p-status" className={inputCls} value={v.status} onChange={(e) => edit({ ...v, status: e.target.value as Initial["status"] })}>
               <option value="draft">Draft: hidden from the website</option>
@@ -175,7 +212,7 @@ export function ProjectEditor({ id, initial, updatedAt }: Props) {
         </Section>
       </div>
       <section aria-label="Live preview" className="hidden min-w-0 xl:sticky xl:top-36 xl:z-10 xl:block xl:self-start">
-        <ProjectLivePane project={preview} highlight={activeSlot} onSlotClick={jumpToSlot} />
+        <ProjectLivePane project={preview} highlight={activeSlot} onSlotClick={jumpToSlot} websiteFocus={isWebsite ? websiteFocus : null} />
       </section>
       </div>
 

@@ -14,6 +14,7 @@ import type { WorkContent, WorkProject } from "./work-types";
 import type { ContactContent, FooterContent } from "./closing-types";
 import { MAGNET_SCALE, PARTNER_SCALE, type CollaborationsContent } from "./collab-types";
 import { WORLD_ZOOM } from "./lens-world-defaults";
+import { MOTION_LIMITS, safeWebsiteUrl, SECTION_LIMIT, WIDTH_LIMITS, type WebsitePresentation } from "./website-presentation";
 
 /**
  * Zod schemas for everything the dashboard can edit. Each one is annotated with the hand-written contract type
@@ -200,6 +201,54 @@ type _WorkIntro = Omit<WorkContent, "projects">;
 const _workIntroCheck: z.ZodType<_WorkIntro> = workIntroSchema;
 void _workIntroCheck;
 
+/** "Website — Viewport Machine" (src/content/website-presentation.ts). Every field is optional so older projects keep validating. */
+const percent = z.number().min(0, "Between 0 and 100").max(100, "Between 0 and 100");
+const websiteShotSchema = z.object({
+  src: mediaUrl,
+  alt: z.string().trim().max(300, "Keep the alt text under 300 characters"),
+  width: z.number().int().positive().optional(),
+  height: z.number().int().positive().optional(),
+  fit: z.enum(["cover", "contain"]).optional(),
+  x: percent.optional(),
+  y: percent.optional(),
+});
+const intIn = (what: string, [lo, hi]: readonly [number, number]) => z.number({ error: `${what}: enter a number` }).int(`${what}: whole numbers only`).min(lo, `${what}: at least ${lo}`).max(hi, `${what}: at most ${hi}`);
+export const websitePresentationSchema: z.ZodType<WebsitePresentation> = z.object({
+  url: z
+    .string()
+    .trim()
+    .max(500)
+    .refine((v) => v === "" || safeWebsiteUrl(v) !== null, "Use a full address such as https://example.com")
+    .optional(),
+  visitLabel: z.string().trim().max(40, "Keep the button label under 40 characters").optional(),
+  sections: z
+    .array(
+      z.object({
+        id: z.string().regex(/^[a-z0-9-]{1,40}$/, "Invalid section id"),
+        name: required("Section name").max(80, "Keep the name under 80 characters"),
+        note: z.string().trim().max(240, "Keep the annotation under 240 characters").optional(),
+        hidden: z.boolean().optional(),
+        shots: z.object({ desktop: websiteShotSchema.nullable().optional(), tablet: websiteShotSchema.nullable().optional(), mobile: websiteShotSchema.nullable().optional() }),
+      }),
+    )
+    .max(SECTION_LIMIT, `At most ${SECTION_LIMIT} sections`)
+    .refine((l) => new Set(l.map((s) => s.id)).size === l.length, "Each section needs a unique id"),
+  settings: z
+    .object({
+      tablet: z.boolean(),
+      comparison: z.boolean(),
+      widths: z
+        .object({ desktop: intIn("Desktop width", WIDTH_LIMITS.desktop), tablet: intIn("Tablet width", WIDTH_LIMITS.tablet), mobile: intIn("Mobile width", WIDTH_LIMITS.mobile) })
+        .refine((w) => w.desktop > w.tablet && w.tablet > w.mobile, "Desktop must be wider than tablet, and tablet wider than mobile"),
+      motion: z.object({
+        stepSvh: intIn("Scroll distance", MOTION_LIMITS.stepSvh),
+        hold: intIn("Inspection hold", MOTION_LIMITS.hold),
+        smoothingMs: intIn("Transition smoothing", MOTION_LIMITS.smoothingMs),
+      }),
+    })
+    .optional(),
+});
+
 /** Everything of a WorkProject except the columns the database keeps itself (slug, name, category, number). */
 export const projectBodySchema = z.object({
   discipline: required("Discipline"),
@@ -225,6 +274,10 @@ export const projectBodySchema = z.object({
   video: z.object({ src: mediaUrl }).nullable().optional(),
   /** Editor-written replacements for the page's fixed wording (captions, headings, labels), by id. Missing = the built-in wording. */
   texts: z.record(z.string().regex(/^[a-z]+\.[a-zA-Z0-9]+$/), z.string().max(600)).optional(),
+  /** How the page presents the work. Missing = "standard" (the original page). */
+  presentation: z.enum(["standard", "website-viewport"]).optional(),
+  /** Content of the "Website — Viewport Machine" presentation. Kept when switching back to standard, so nothing is lost. */
+  website: websitePresentationSchema.optional(),
 });
 export type ProjectBody = z.infer<typeof projectBodySchema>;
 

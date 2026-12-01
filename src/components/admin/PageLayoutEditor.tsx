@@ -46,7 +46,15 @@ function Parts({ parts, api }: { parts: PageElement[]; api: PartApi }) {
 }
 
 /** Choose what appears on a project's page and in what order, and keep, delete or change single pictures and paragraphs. Deleted parts keep their content. */
-export function PageLayoutEditor({ body, category, onBody }: { body: Obj; category: string; onBody: (next: Obj) => void }) {
+export function PageLayoutEditor({ body, category, onBody, website = false }: { body: Obj; category: string; onBody: (next: Obj) => void; /** "Website — Viewport Machine" is the presentation: relabel the blocks it replaces. */ website?: boolean }) {
+  const info = (id: BlockId) =>
+    !website
+      ? INFO[id]
+      : id === "hero"
+        ? { ...INFO[id], label: "Website presentation", about: "The Viewport Machine sits here (edit it under Presentation). Hide this block to leave it off the page." }
+        : id === "execution" || id === "showcase" || id === "strip"
+          ? { ...INFO[id], about: `Not drawn with the Website presentation; its content is kept for the standard page.` }
+          : INFO[id];
   const items = resolveLayout(body.layout);
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const setLayout = (next: LayoutItem[]) => onBody({ ...body, layout: next });
@@ -76,22 +84,22 @@ export function PageLayoutEditor({ body, category, onBody }: { body: Obj; catego
           const parts = elementsOf(it.id, category);
           const isOpen = !!open[it.id];
           return (
-            <SortableItem key={it.id} id={it.id} label={INFO[it.id].label}>
+            <SortableItem key={it.id} id={it.id} label={info(it.id).label}>
               {({ setNodeRef, style, handle }) => (
                 <div ref={setNodeRef as React.Ref<HTMLDivElement>} style={style} className={`min-w-0 rounded-lg border bg-white px-2 py-2 ${it.show ? "border-fg/15" : "border-fg/10 bg-fg/[0.03]"}`}>
                   <div className="flex items-center gap-2">
                     {handle}
                     <div className={`min-w-0 flex-1 ${it.show ? "" : "opacity-55"}`}>
-                      <p className="text-sm font-semibold">{INFO[it.id].label}</p>
-                      <p className="truncate text-xs text-fg/55" title={INFO[it.id].about}>
-                        {INFO[it.id].about}
+                      <p className="text-sm font-semibold">{info(it.id).label}</p>
+                      <p className="truncate text-xs text-fg/55" title={info(it.id).about}>
+                        {info(it.id).about}
                       </p>
                     </div>
                     <button
                       type="button"
                       role="switch"
                       aria-checked={it.show}
-                      aria-label={`${INFO[it.id].label}: ${it.show ? "shown" : "hidden"}`}
+                      aria-label={`${info(it.id).label}: ${it.show ? "shown" : "hidden"}`}
                       onClick={() => toggle(i)}
                       className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-xs font-semibold ${it.show ? "border-ok/40 bg-ok/10 text-ok" : "border-fg/25 text-fg/60 hover:bg-fg/5"}`}
                     >

@@ -1,5 +1,6 @@
 import type { ImageRef } from "@/content/types";
 import type { WorkCategory, WorkProject } from "@/content/work-types";
+import { coerceWebsite } from "@/content/website-presentation";
 
 type Obj = Record<string, unknown>;
 const CATEGORIES: WorkCategory[] = ["brand", "camp", "dig", "cont"];
@@ -39,6 +40,8 @@ export function toPreviewProject(v: { name: string; slug: string; category: stri
     hidden: strings(b.hidden),
     texts: b.texts && typeof b.texts === "object" ? (Object.fromEntries(Object.entries(b.texts as Obj).filter(([, t]) => typeof t === "string" && t.trim())) as Record<string, string>) : undefined,
     video: b.video && typeof b.video === "object" && typeof (b.video as Obj).src === "string" && (b.video as Obj).src ? { src: (b.video as Obj).src as string } : null,
+    presentation: b.presentation === "website-viewport" ? "website-viewport" : "standard",
+    website: b.website ? coerceWebsite(b.website) : undefined,
     images: b.images && typeof b.images === "object" ? (Object.fromEntries(Object.entries(b.images as Obj).filter(([, im]) => im && typeof (im as Obj).src === "string" && (im as Obj).src)) as WorkProject["images"]) : undefined,
   };
 }

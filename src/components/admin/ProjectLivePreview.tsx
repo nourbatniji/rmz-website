@@ -23,6 +23,8 @@ html,body{background:#0f0f0e}
 /** Runs INSIDE the preview iframe: draws the real project page from whatever the editor last sent. Links are inert; pictures are tagged and clickable. */
 export function ProjectLivePreview() {
   const [project, setProject] = useState<WorkProject | null>(null);
+  /** Website presentation: the stage opened in the editor (outlined, and scrolled into view). */
+  const [websiteFocus, setWebsiteFocus] = useState<string | null>(null);
   const active = useRef<string | null>(null);
   const settle = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -43,6 +45,7 @@ export function ProjectLivePreview() {
       if (e.origin !== window.location.origin || e.source !== window.parent) return;
       const d = e.data as { type?: string; project?: WorkProject; id?: string | null } | null;
       if (d?.type === "rmz-project-preview" && d.project) setProject(d.project);
+      if (d?.type === "rmz-website-focus") setWebsiteFocus(typeof (d as { key?: unknown }).key === "string" ? ((d as { key: string }).key) : null);
       if (d?.type === "rmz-slot-highlight") {
         active.current = typeof d.id === "string" ? d.id : null;
         paint(false); // the outline follows the pointer at once…
@@ -93,11 +96,23 @@ export function ProjectLivePreview() {
     (window as unknown as { __rmzPaint?: (s: boolean) => void }).__rmzPaint?.(false);
   }, [project]);
 
+  // Bring the opened website stage into view (the editor's preview box scrolls the whole page).
+  useEffect(() => {
+    if (!websiteFocus) return;
+    const t = window.setTimeout(() => {
+      const el = Array.from(document.querySelectorAll<HTMLElement>("[data-stage]")).find((n) => n.dataset.stage === websiteFocus);
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      window.parent.postMessage({ type: "rmz-scroll-to", top: r.top + window.scrollY, height: r.height }, window.location.origin);
+    }, 60);
+    return () => window.clearTimeout(t);
+  }, [websiteFocus, project]);
+
   if (!project) return <div className="min-h-screen" style={{ background: "#0f0f0e" }} />;
   return (
     <div ref={root} onClickCapture={(e) => (e.target as Element).closest("a") && e.preventDefault()}>
       <style>{SLOT_CSS}</style>
-      <ProjectCase project={project} prev={project} next={project} contact={{ label: "Contact", href: "#" }} seed={0} editing />
+      <ProjectCase project={project} prev={project} next={project} contact={{ label: "Contact", href: "#" }} seed={0} editing websiteFocus={websiteFocus} />
     </div>
   );
 }

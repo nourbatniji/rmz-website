@@ -9,11 +9,12 @@ import { PreviewFrame } from "./PreviewFrame";
  * The editor sends its current values into a same-origin preview frame; nothing is written anywhere.
  * Every picture in the frame carries a number; `highlight` outlines one (and scrolls to it), and clicking a picture calls `onSlotClick`.
  */
-export function ProjectLivePane({ project, highlight, onSlotClick }: { project: WorkProject; highlight?: string | null; onSlotClick?: (id: string) => void }) {
+export function ProjectLivePane({ project, highlight, onSlotClick, websiteFocus = null }: { project: WorkProject; highlight?: string | null; onSlotClick?: (id: string) => void; /** Website presentation: the stage the editor has open. */ websiteFocus?: string | null }) {
   const frameWindow = useRef<Window | null>(null);
   const latest = useRef(project);
   const lit = useRef<string | null>(highlight ?? null);
   const onClick = useRef(onSlotClick);
+  const focus = useRef<string | null>(websiteFocus);
 
   useEffect(() => {
     onClick.current = onSlotClick;
@@ -23,6 +24,11 @@ export function ProjectLivePane({ project, highlight, onSlotClick }: { project: 
     latest.current = project;
     frameWindow.current?.postMessage({ type: "rmz-project-preview", project }, window.location.origin);
   }, [project]);
+
+  useEffect(() => {
+    focus.current = websiteFocus;
+    frameWindow.current?.postMessage({ type: "rmz-website-focus", key: websiteFocus }, window.location.origin);
+  }, [websiteFocus]);
 
   useEffect(() => {
     lit.current = highlight ?? null;
@@ -38,6 +44,7 @@ export function ProjectLivePane({ project, highlight, onSlotClick }: { project: 
         frameWindow.current = e.source as Window;
         frameWindow.current.postMessage({ type: "rmz-project-preview", project: latest.current }, window.location.origin);
         frameWindow.current.postMessage({ type: "rmz-slot-highlight", id: lit.current }, window.location.origin);
+        frameWindow.current.postMessage({ type: "rmz-website-focus", key: focus.current }, window.location.origin);
       } else if (d?.type === "rmz-slot-click" && e.source === frameWindow.current && typeof d.id === "string") {
         onClick.current?.(d.id);
       }

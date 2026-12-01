@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { Fragment, type CSSProperties } from "react";
 import type { WorkContent, WorkProject } from "@/content/work-types";
+import { DEFAULT_VISIT_LABEL, safeWebsiteUrl } from "@/content/website-presentation";
 import { blockIsEmpty, hiddenSet, resolveLayout, textOf, type BlockId } from "@/lib/work-layout";
+import { WebsiteViewport } from "./website/WebsiteViewport";
 import { luminance } from "./art";
 import { ProjectMotion } from "./ProjectMotion";
 import "./work.css";
@@ -12,7 +14,7 @@ import "./work.css";
  * 05 Credits, then "Next project". All copy/images are demo placeholders until real content is supplied.
  */
 
-type Props = { project: WorkProject; prev: WorkProject; next: WorkProject; contact: WorkContent["contact"]; seed: number; /** Dashboard preview only: tag every picture slot (data-slot) so the editor can label it and link it to its uploader. */ editing?: boolean };
+type Props = { project: WorkProject; prev: WorkProject; next: WorkProject; contact: WorkContent["contact"]; seed: number; /** Dashboard preview only: tag every picture slot (data-slot) so the editor can label it and link it to its uploader. */ editing?: boolean; /** Dashboard preview only: the website stage the editor has open (outlined). */ websiteFocus?: string | null };
 
 const col = (v: string): CSSProperties => ({ gridColumn: v });
 const rv = "wk-rv";
@@ -33,7 +35,10 @@ function Play({ label }: { label: string }) {
   );
 }
 
-export function ProjectCase({ project: p, prev, next, contact, editing }: Props) {
+export function ProjectCase({ project: p, prev, next, contact, editing, websiteFocus = null }: Props) {
+  /** "Website — Viewport Machine": the presentation takes the main image's place; the picture blocks of the standard page are not drawn (their content stays saved). */
+  const site = p.presentation === "website-viewport" ? (p.website ?? { sections: [] }) : null;
+  const visitUrl = site ? safeWebsiteUrl(site.url) : null;
   const film = p.video?.src ? <video className="wk-vid" src={p.video.src} controls playsInline preload="metadata" /> : null;
   const pal = p.palette;
   const heading = (n: string, t: string) => <p className="t-meta wk-nm wk-y" style={col("1 / span 3")}>{n} — {t}</p>;
@@ -78,7 +83,11 @@ export function ProjectCase({ project: p, prev, next, contact, editing }: Props)
             </div>
       </section>
     ),
-    hero: (
+    hero: site ? (
+      <section className="wk-px" style={{ marginTop: 40 }} data-block="website">
+        <WebsiteViewport website={site} projectName={p.name} editing={editing} focus={websiteFocus} />
+      </section>
+    ) : (
       <section className="wk-px">
           <div className={`wk-ph wk-hero ${p.image ? "real" : "flat"}`} style={{ marginTop: 40, aspectRatio: "21 / 9" }} data-slot={editing ? "hero.image" : undefined}>
               {p.image && (
@@ -111,7 +120,7 @@ export function ProjectCase({ project: p, prev, next, contact, editing }: Props)
           </div>
         </section>
     ),
-    execution: (
+    execution: site ? null : (
       <>
         <section className="wk-px wk-sec"><p className="t-meta wk-nm wk-y">{num("execution")} — {T("execution.heading", "The execution")}</p></section>
         {on("execution.image1") && <div className={rv} style={{ marginTop: 32 }}>{pic("execution.image1", { aspectRatio: "16 / 9" })}</div>}
@@ -123,7 +132,7 @@ export function ProjectCase({ project: p, prev, next, contact, editing }: Props)
         )}
       </>
     ),
-    showcase: (
+    showcase: site ? null : (
       <>
         {p.category === "brand" && (
           <section className={`wk-px wk-g12 ${rv}`} style={{ marginTop: 120, alignItems: "stretch", rowGap: 24 }}>
@@ -188,7 +197,7 @@ export function ProjectCase({ project: p, prev, next, contact, editing }: Props)
         )}
       </>
     ),
-    strip: (
+    strip: site ? null : (
         <section className={`wk-px wk-g12 ${rv}`} style={{ marginTop: 24, rowGap: 24 }}>
           {pic("strip.image1", { ...col("2 / span 3"), aspectRatio: "1 / 1" })}
           {pic("strip.image2", { ...col("5 / span 3"), aspectRatio: "1 / 1" })}
@@ -235,7 +244,17 @@ export function ProjectCase({ project: p, prev, next, contact, editing }: Props)
               <p className="t-meta wk-nm wk-y">{[p.number, p.discipline, T("top.tag", "Demo project")].join(" · ")}</p>
               <h1 className="t-display wk-nk" style={{ fontSize: "clamp(64px,14cqw,220px)", marginTop: 16 }}>{p.name}</h1>
             </div>
-            {on("top.about") && <div {...dp("top.about")} style={{ ...col("9 / span 4"), paddingBottom: 10 }}><p className="t-body wk-nl">{p.about}</p></div>}
+            {(on("top.about") || visitUrl) && (
+              <div style={{ ...col("9 / span 4"), paddingBottom: 10 }}>
+                {on("top.about") && <p {...dp("top.about")} className="t-body wk-nl">{p.about}</p>}
+                {visitUrl && (
+                  <a className="wk-cta" href={visitUrl} target="_blank" rel="noopener noreferrer" style={{ marginTop: on("top.about") ? 20 : 0 }}>
+                    {site?.visitLabel?.trim() || DEFAULT_VISIT_LABEL} <span aria-hidden="true">&nbsp;↗</span>
+                    <span className="wk-vh"> (opens in a new tab)</span>
+                  </a>
+                )}
+              </div>
+            )}
           </div>
         </section>
 

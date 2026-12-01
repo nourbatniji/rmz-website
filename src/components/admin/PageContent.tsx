@@ -108,7 +108,8 @@ function VideoPart({ e, body, onBody, api }: { e: PageElement; body: Obj; onBody
  * Everything on a project page, top to bottom, in the same order as the live preview (and following the block order set in Page layout).
  * Each block shows its pictures and its texts together, in the order they sit on the page.
  */
-export function PageContent({ body, category, onBody, errors, onActive, flashId }: { body: Obj; category: string; onBody: (next: Obj) => void; errors: Errors; onActive?: (id: string | null) => void; flashId?: string | null }) {
+export function PageContent({ body, category, onBody, errors, onActive, flashId, website = false }: { body: Obj; category: string; onBody: (next: Obj) => void; errors: Errors; onActive?: (id: string | null) => void; flashId?: string | null; /** "Website — Viewport Machine": its picture blocks are not drawn, the main image only feeds the archive card. */ website?: boolean }) {
+  const NOT_DRAWN: BlockId[] = ["execution", "showcase", "strip"];
   const api = makePartApi(body, onBody);
   const nums = new Map(imageSlots(body.layout, category).map((s) => [s.el.id, s.n]));
   const layout = resolveLayout(body.layout);
@@ -143,15 +144,16 @@ export function PageContent({ body, category, onBody, errors, onActive, flashId 
         "top",
       )}
       {layout
-        .filter((b) => b.show)
+        .filter((b) => b.show && !(website && NOT_DRAWN.includes(b.id)))
         .map((b) => {
           const parts = elementsOf(b.id, category);
           const texts = fixedTextsOf(b.id, category);
           if (!parts.length && !texts.length) return null;
           const heading = texts.filter((t) => t.id.endsWith(".heading"));
+          const isCard = website && b.id === "hero";
           return block(
-            BLOCK[b.id].label,
-            BLOCK[b.id].about,
+            isCard ? "Archive card image" : BLOCK[b.id].label,
+            isCard ? "With the Website presentation this picture is used only on the project card in the work archive; the page shows the Viewport Machine in this place." : BLOCK[b.id].about,
             <>
               {heading.map((t) => <WordingPart key={t.id} id={t.id} label={t.label} def={t.def} body={body} onBody={onBody} onActive={onActive} />)}
               {parts.map(renderPart)}
@@ -161,6 +163,7 @@ export function PageContent({ body, category, onBody, errors, onActive, flashId 
           );
         })}
       {block("Page colours", "The four colours the page and the brand panel use.", <Fields fields={[FIELD.palette]} value={body} onChange={onBody} path="" errors={errors} />, "palette")}
+      {website && <p className="rounded-lg border border-dashed border-fg/20 px-3 py-2 text-xs text-fg/55">Not drawn with the Website presentation: {NOT_DRAWN.map((id) => BLOCK[id].label).join(", ")}. Their pictures and wording are kept and come back if you switch to the standard presentation.</p>}
       {offPage.length > 0 && <p className="rounded-lg border border-dashed border-fg/20 px-3 py-2 text-xs text-fg/55">Not on the page right now: {offPage.join(", ")}. Turn them back on under Page layout.</p>}
     </div>
   );
