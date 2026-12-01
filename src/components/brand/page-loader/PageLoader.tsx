@@ -5,7 +5,7 @@ import { LogoStage } from "@/components/brand/logo-animation/LogoStage";
 import { useLogoTimeline } from "@/components/brand/logo-animation/useLogoTimeline";
 import { LOADER_ID } from "./loader-config";
 import { loaderGate } from "./loader-gate";
-import { entryDecision, isReturningVisitor, LoaderRun, markShown } from "./loader-run";
+import { entryDecision, LoaderRun, markShown } from "./loader-run";
 import "./page-loader.css";
 
 /**
@@ -31,7 +31,7 @@ export function PageLoader() {
     aliveRef.current = true;
     if (decisionRef.current === null) {
       const run = cover.getAttribute("data-state") !== "off" && entryDecision().run;
-      const returning = run && isReturningVisitor(); // read BEFORE this visit is recorded
+      const returning = false; // every first entry plays the logo: the "returning visitor, no loader" shortcut made the animation vanish for most people
       decisionRef.current = { run, returning };
       if (run) markShown();
     }

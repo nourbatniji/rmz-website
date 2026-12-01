@@ -77,6 +77,7 @@ export class LoaderRun {
   private driven = false;
   private resolved = false;
   private ready = false;
+  private timedOut = false;
   private exiting = false;
   private finished = false;
   private revealedAt = 0;
@@ -99,6 +100,7 @@ export class LoaderRun {
 
     // Interaction is the user's escape hatch: the cover leaves at once and the hero (which treats the same input as "finish the opening") shows its final state.
     const skip = (e: Event) => {
+      if (!this.resolved) return; // the logo always plays through once: stray scroll/touch input (trackpad inertia, a key held from the previous page) must not cut it
       if (e.type === "keydown" && MODIFIER_KEYS.has((e as KeyboardEvent).key)) return;
       this.exit("skipped");
     };
@@ -108,7 +110,11 @@ export class LoaderRun {
     }
 
     // Bounded: from navigation start, but a late hydration still gets LOADER_MIN_AFTER_INIT_MS for a clean exit.
-    this.timer(() => this.exit("timeout"), Math.max(LOADER_TIMEOUT_MS - performance.now(), LOADER_MIN_AFTER_INIT_MS));
+    // The bound never cuts the logo short: while it is still playing, the timeout waits for its resolved pose (onResolved).
+    this.timer(() => {
+      if (this.revealed && !this.resolved) this.timedOut = true;
+      else this.exit("timeout");
+    }, Math.max(LOADER_TIMEOUT_MS - performance.now(), LOADER_MIN_AFTER_INIT_MS));
 
     void fontsSettled().then(() => loaderGate.signal("fonts"));
     void loaderGate.whenSettled().then(() => {
@@ -157,6 +163,10 @@ export class LoaderRun {
     if (this.resolved) return;
     this.resolved = true;
     this.resolvedAt = performance.now();
+    if (this.timedOut) {
+      this.exit("timeout");
+      return;
+    }
     if (!this.ready) this.cover.setAttribute("data-hold", "1"); // holding the resolved pose: show the indicator (after its own short delay)
     this.maybeExit();
   }
