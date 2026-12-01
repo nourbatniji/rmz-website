@@ -36,7 +36,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
           </p>
         </div>
         <div className="ml-auto">
-          <NewProjectDialog categories={PROJECT_CATEGORIES} defaultOpen={sp.new === "1"} />
+          <NewProjectDialog categories={PROJECT_CATEGORIES} defaultOpen={sp.new === "1"} projects={list.map((p) => ({ id: p.id, name: p.name }))} />
         </div>
       </header>
       {list.length === 0 ? (

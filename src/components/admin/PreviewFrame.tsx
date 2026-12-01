@@ -7,6 +7,16 @@ import { useEffect, useRef, useState } from "react";
  * The preview area always keeps the same height, with the screen shown at true proportions (1440×900 laptop or 390×844 phone) and centred in it.
  * A section shorter than the screen is cropped to its own height and centred; a tall scroll-driven section scrolls inside the screen.
  */
+/** Scroll the preview box (not the page inside the frame) so a part of the page is in view; `top` and `height` are in the page's own pixels. */
+function scrollBoxTo(box: HTMLDivElement, d: { top: number; height: number }) {
+  const k = box.dataset.scale ? Number(box.dataset.scale) : 1;
+  const top = d.top * k;
+  const bottom = top + d.height * k;
+  if (top >= box.scrollTop + 60 && bottom <= box.scrollTop + box.clientHeight - 20) return; // already in view
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  box.scrollTo({ top: Math.max(0, top - Math.max(60, (box.clientHeight - (bottom - top)) / 2)), behavior: reduced ? "auto" : "smooth" });
+}
+
 export function PreviewFrame({ section, reloadKey, note, src, label = "Updates as you edit", fill = false, title = "Section preview", focusItem = null, fields = null, activePath = null, onFieldClick }: { section?: string; reloadKey: number; note?: string | null; src?: string; label?: string; fill?: boolean; title?: string; focusItem?: string | null; fields?: unknown[] | null; activePath?: string | null; onFieldClick?: (path: string) => void }) {
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
   const wrap = useRef<HTMLDivElement>(null);
@@ -18,6 +28,14 @@ export function PreviewFrame({ section, reloadKey, note, src, label = "Updates a
   /** `fill` mode: the full height of the page inside the frame. The frame is made that tall and THIS box scrolls it, so scrolling never depends on the page inside the frame. */
   const [docH, setDocH] = useState(0);
   const scroller = useRef<HTMLDivElement>(null);
+  /** The last part the page asked to show. A block just added at the end lies below the frame's old height, so the box can only reach it once the frame has grown: ask again then. */
+  const lastScroll = useRef<{ top: number; height: number; at: number } | null>(null);
+  useEffect(() => {
+    const l = lastScroll.current;
+    if (!l || Date.now() - l.at > 2500) return;
+    const raf = requestAnimationFrame(() => scroller.current && scrollBoxTo(scroller.current, l));
+    return () => cancelAnimationFrame(raf);
+  }, [docH]);
 
   useEffect(() => {
     const el = wrap.current;
@@ -45,13 +63,8 @@ export function PreviewFrame({ section, reloadKey, note, src, label = "Updates a
       const d = e.data as { type?: string; height?: number; top?: number } | null;
       if (d?.type === "rmz-preview-height" && typeof d.height === "number") setDocH(d.height);
       if (d?.type === "rmz-scroll-to" && typeof d.top === "number" && scroller.current) {
-        const box = scroller.current;
-        const k = box.dataset.scale ? Number(box.dataset.scale) : 1;
-        const top = d.top * k;
-        const bottom = top + (d.height ?? 0) * k;
-        if (top >= box.scrollTop + 60 && bottom <= box.scrollTop + box.clientHeight - 20) return; // already in view
-        const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        box.scrollTo({ top: Math.max(0, top - Math.max(60, (box.clientHeight - (bottom - top)) / 2)), behavior: reduced ? "auto" : "smooth" });
+        lastScroll.current = { top: d.top, height: d.height ?? 0, at: Date.now() };
+        scrollBoxTo(scroller.current, lastScroll.current);
       }
     };
     window.addEventListener("message", onMsg);

@@ -5,9 +5,10 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import { devWorkContent } from "@/content/dev/work";
-import { projectBodySchema, projectCategorySchema, projectSlugSchema, type ProjectBody } from "@/content/schemas";
+import { projectBodySchema, projectCategorySchema, projectSlugSchema, toWorkProject, type ProjectBody } from "@/content/schemas";
 import { CONTENT_TAG } from "@/lib/content/store";
 import { db } from "@/lib/db";
+import { copiedPage, templatePage } from "@/lib/work-templates";
 import { requireAdminAction } from "./session";
 
 type Json = Prisma.InputJsonValue;
@@ -66,11 +67,25 @@ export async function createProject(_prev: CreateState, form: FormData): Promise
   if (!category.success) return { error: "Choose a category." };
   if (!slug.success) return { error: slug.error.issues[0]?.message ?? "Check the slug." };
   if (await db.project.findUnique({ where: { slug: slug.data } })) return { error: "That slug is already used by another project." };
+  // "Start from": the standard case study, a template (a starting set of blocks), or another project's page without its pictures and words.
+  const start = String(form.get("start") ?? "");
+  let body: ProjectBody = blankBody(category.data);
+  const draft = toWorkProject({ slug: slug.data, name, category: category.data, body }, "01");
+  if (start.startsWith("copy:")) {
+    const from = idSchema.safeParse(start.slice("copy:".length));
+    const src = from.success ? await db.project.findUnique({ where: { id: from.data }, select: { slug: true, name: true, category: true, body: true } }) : null;
+    const source = src ? toWorkProject(src, "01") : null;
+    if (source) body = { ...body, page: copiedPage(source) };
+  } else if (draft) {
+    body = { ...body, page: templatePage(start.startsWith("template:") ? start.slice("template:".length) : "standard", draft) };
+  }
+  const checked = projectBodySchema.safeParse(body);
+  if (!checked.success) body = blankBody(category.data);
   const last = await db.project.aggregate({ _max: { order: true } });
   let row;
   try {
     row = await db.project.create({
-      data: { name, slug: slug.data, category: category.data, order: (last._max.order ?? 0) + 1, body: blankBody(category.data) as Json, updatedBy: who.email },
+      data: { name, slug: slug.data, category: category.data, order: (last._max.order ?? 0) + 1, body: (checked.success ? checked.data : body) as Json, updatedBy: who.email },
     });
   } catch (e) {
     if (isUniqueViolation(e)) return { error: "That slug is already used by another project." };

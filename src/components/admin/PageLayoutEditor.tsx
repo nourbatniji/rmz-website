@@ -58,9 +58,35 @@ export function PageLayoutEditor({ body, category, onBody }: { body: Obj; catego
 
   const topParts = elementsOf("top", category);
   const keptOf = (parts: PageElement[]) => parts.filter((e) => !hidden.has(e.id)).length;
+  const fit = body.frames === "picture";
+  const setFit = (on: boolean) => {
+    const out = { ...body };
+    if (on) out.frames = "picture";
+    else delete out.frames;
+    onBody(out);
+  };
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
+      <div className="rounded-lg border border-fg/15 bg-white px-3 py-2">
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold">Picture frames</p>
+            <p className="text-xs text-fg/55">{fit ? "Every frame takes its picture's own shape, so nothing is cropped." : "Frames keep the page's designed shapes and crop each picture to fit."}</p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={fit}
+            aria-label={`Fit frames to pictures: ${fit ? "on" : "off"}`}
+            onClick={() => setFit(!fit)}
+            className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-xs font-semibold ${fit ? "border-ok/40 bg-ok/10 text-ok" : "border-fg/25 text-fg/60 hover:bg-fg/5"}`}
+          >
+            <span aria-hidden className={`h-2 w-2 rounded-full ${fit ? "bg-ok" : "bg-fg/30"}`} />
+            {fit ? "Fit to pictures" : "Designed shapes"}
+          </button>
+        </div>
+      </div>
       <div className="rounded-lg border border-fg/15 bg-white px-3 py-2">
         <div className="flex items-center gap-2">
           <p className="min-w-0 flex-1 text-xs text-fg/55">Always at the top: back link and project name.</p>
