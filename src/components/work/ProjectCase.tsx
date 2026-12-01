@@ -39,6 +39,10 @@ export function ProjectCase({ project: p, prev, next, contact, editing, websiteF
   /** "Website — Viewport Machine": the presentation takes the main image's place; the picture blocks of the standard page are not drawn (their content stays saved). */
   const site = p.presentation === "website-viewport" ? (p.website ?? { sections: [] }) : null;
   const visitUrl = site ? safeWebsiteUrl(site.url) : null;
+  /** Website pages carry a large presentation of their own, so their headings sit a size down (title, idea line, next-project name). */
+  const type = site
+    ? { title: "clamp(40px,7cqw,112px)", idea: "clamp(28px,3.4cqw,52px)", next: "clamp(32px,4.4cqw,68px)" }
+    : { title: "clamp(64px,14cqw,220px)", idea: "clamp(34px,4.8cqw,72px)", next: "clamp(48px,7.5cqw,112px)" };
   const film = p.video?.src ? <video className="wk-vid" src={p.video.src} controls playsInline preload="metadata" /> : null;
   const pal = p.palette;
   const heading = (n: string, t: string) => <p className="t-meta wk-nm wk-y" style={col("1 / span 3")}>{n} — {t}</p>;
@@ -109,7 +113,7 @@ export function ProjectCase({ project: p, prev, next, contact, editing, websiteF
           {pic("idea.image", { ...col("1 / span 5"), aspectRatio: "4 / 5" })}
           <div style={col("7 / span 6")}>
             <p className="t-meta wk-nm wk-y">{num("idea")} — {T("idea.heading", "The idea")}</p>
-            {on("idea.text") && <p {...dp("idea.text")} className="t-display wk-nk" style={{ fontSize: "clamp(34px,4.8cqw,72px)", marginTop: 24, lineHeight: 0.95 }}>
+            {on("idea.text") && <p {...dp("idea.text")} className="t-display wk-nk" style={{ fontSize: type.idea, marginTop: 24, lineHeight: 0.95 }}>
               {ideaLead}{ideaLead && " "}<span className="t-italic wk-y" style={{ fontSize: "1.05em" }}>{ideaEnd}</span>
             </p>}
             {on("idea.keys") && (
@@ -243,7 +247,7 @@ export function ProjectCase({ project: p, prev, next, contact, editing, websiteF
           <div className="wk-g12" style={{ marginTop: 24, alignItems: "end" }}>
             <div style={col("1 / span 8")}>
               <p className="t-meta wk-nm wk-y">{[p.number, p.discipline, T("top.tag", "Demo project")].join(" · ")}</p>
-              <h1 className="t-display wk-nk" style={{ fontSize: "clamp(64px,14cqw,220px)", marginTop: 16 }}>{p.name}</h1>
+              <h1 className="t-display wk-nk" style={{ fontSize: type.title, marginTop: 16 }}>{p.name}</h1>
             </div>
             {(on("top.about") || visitUrl) && (
               <div style={{ ...col("9 / span 4"), paddingBottom: 10 }}>
@@ -270,7 +274,7 @@ export function ProjectCase({ project: p, prev, next, contact, editing, websiteF
           <Link href={`/work/${next.slug}`} className="wk-g12 wk-next" style={{ marginTop: 32 }} aria-label={`Next project ${next.number} ${next.name}`}>
             <div style={col("1 / span 6")}>
               <p className="t-meta wk-nm" style={{ color: "var(--color-red)" }}>Next project · {next.number}</p>
-              <p className="t-display wk-nk" style={{ fontSize: "clamp(48px,7.5cqw,112px)", marginTop: 16 }}>{next.name}</p>
+              <p className="t-display wk-nk" style={{ fontSize: type.next, marginTop: 16 }}>{next.name}</p>
               <p className="t-meta wk-nm" style={{ marginTop: 16, fontSize: 11 }}>{next.discipline} · Demo project →</p>
             </div>
             {next.image ? (
