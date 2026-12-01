@@ -6,7 +6,8 @@ import { ANCHOR_ALIASES } from "@/lib/anchors";
 /**
  * The single owner of homepage hash arrival (mounted once by HomePage). Two jobs:
  *
- *  1. Old / alternative ids (see lib/anchors.ts) → the current section: the hash is rewritten and the page scrolls there. A real element with the requested id always wins.
+ *  1. Old / alternative ids (see lib/anchors.ts) → the current section. A real element with the requested id always wins. Whatever the way in (typed URL, link from another
+ *     page, same-page click, legacy alias), the fragment is removed from the address bar once the target is resolved and being positioned; same-page clicks never add one.
  *  2. Arriving WITH a hash (typed URL, a link from another page, a client-side navigation): the browser scrolls to the fragment once, while the document is still short — the
  *     pinned sections only get their real height after hydration — and it stops retrying as soon as `load` fires, so the target ends up wherever the early layout put it
  *     (or at the top). Here the target is re-seated each time the document's height changes, until the visitor takes over (wheel, touch, pointer or key). It is driven by
@@ -24,15 +25,26 @@ export function AnchorNavigator() {
     const first = mounts++ === 0;
     let release: (() => void) | null = null;
 
-    const targetOf = (rewrite: boolean): HTMLElement | null => {
-      const raw = decodeURIComponent(window.location.hash.slice(1));
+    /** The element for an id or legacy alias; a real element with that id always wins. */
+    const resolve = (raw: string): HTMLElement | null => {
       if (!raw) return null;
-      const real = document.getElementById(raw);
-      if (real) return real;
-      const to = ANCHOR_ALIASES[raw];
-      const el = to ? document.getElementById(to) : null;
-      if (el && rewrite) window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}#${to}`);
-      return el;
+      return document.getElementById(raw) ?? (ANCHOR_ALIASES[raw] ? document.getElementById(ANCHOR_ALIASES[raw]) : null);
+    };
+    const hashOf = (hash: string) => {
+      try { return decodeURIComponent(hash.slice(1)); } catch { return ""; }
+    };
+    /** The address bar stays clean: once a target is resolved and being positioned, its fragment is dropped (query and history state untouched). */
+    const clean = () => {
+      if (window.location.hash) window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}`);
+    };
+    /** Programmatic focus on the section, so keyboard and screen-reader users continue from where the link took them (as a fragment jump would). */
+    const focusTo = (el: HTMLElement) => {
+      if (!el.hasAttribute("tabindex") && !/^(A|BUTTON|INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) el.setAttribute("tabindex", "-1");
+      el.focus({ preventScroll: true });
+    };
+    const arrive = (el: HTMLElement) => {
+      seat(el);
+      clean();
     };
 
     const seat = (el: HTMLElement) => {
@@ -57,17 +69,46 @@ export function AnchorNavigator() {
     const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
     const restored = first && !!nav && (nav.type === "reload" || nav.type === "back_forward");
     if (!restored) {
-      const el = targetOf(true);
-      if (el) seat(el);
+      const el = resolve(hashOf(window.location.hash));
+      if (el) arrive(el);
     }
 
-    // a hash change on the page, including back/forward between hash entries: seat the target (old ids are rewritten to the current one first)
+    // a hash typed or changed on the page (including entries that still carry one): seat the target, then drop the fragment
     const onHash = () => {
-      const el = targetOf(true);
-      if (el) seat(el);
+      const el = resolve(hashOf(window.location.hash));
+      if (el) arrive(el);
     };
+
+    // Same-page section links: no fragment is ever added to the address bar. The real href stays in the markup (copy link, new tab, no-JS). The decision is made
+    // in the capture phase (so a client-side <Link> never pushes the hash); the move itself runs in the bubble phase, after the link's own handlers (the mobile menu
+    // closing, which lifts its scroll lock and inert page) have committed.
+    const claimed = new WeakSet<Event>();
+    const onClickCapture = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
+      if (!a || (a.target && a.target !== "_self") || a.hasAttribute("download")) return;
+      let u: URL;
+      try { u = new URL(a.href, window.location.href); } catch { return; }
+      if (u.origin !== window.location.origin || u.pathname !== window.location.pathname || u.search !== window.location.search || !u.hash) return;
+      const el = resolve(hashOf(u.hash));
+      if (!el) return;
+      e.preventDefault();
+      claimed.add(e);
+    };
+    const onClick = (e: MouseEvent) => {
+      if (!claimed.has(e)) return;
+      const a = (e.target as Element).closest("a[href]") as HTMLAnchorElement;
+      const el = resolve(hashOf(new URL(a.href, window.location.href).hash));
+      if (!el) return;
+      focusTo(el);
+      arrive(el);
+    };
+    document.addEventListener("click", onClickCapture, true);
+    document.addEventListener("click", onClick);
     window.addEventListener("hashchange", onHash);
     return () => {
+      document.removeEventListener("click", onClickCapture, true);
+      document.removeEventListener("click", onClick);
       window.removeEventListener("hashchange", onHash);
       release?.();
     };
