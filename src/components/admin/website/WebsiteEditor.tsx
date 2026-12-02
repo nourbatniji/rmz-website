@@ -24,22 +24,32 @@ import {
   type WebsiteShot,
 } from "@/content/website-presentation";
 import { btnCls, FieldShell, iconBtnCls, inputCls } from "../form/FormFields";
-import type { Errors, Obj } from "../form/spec";
+import type { Errors } from "../form/spec";
 import { arrayMove, SortableItem, SortableList } from "../SortableList";
 import { ConfirmDialog } from "../ui";
 import { ShotField } from "./ShotField";
 
-type Props = { body: Obj; onBody: (next: Obj) => void; errors: Errors; focus: string | null; onFocus: (key: string | null) => void };
+type Props = {
+  /** The website block's presentation data (address, label, sections, settings). */
+  website: WebsitePresentation;
+  onChange: (next: WebsitePresentation) => void;
+  /** Field errors keyed "url", "sections.0.name"… (the page builder also lists a block's save errors above its editor). */
+  errors?: Errors;
+  focus: string | null;
+  onFocus: (key: string | null) => void;
+  /** content = address, button and sections (the block's Content tab); settings = viewports and motion (its Size and layout tab). */
+  part: "content" | "settings";
+};
 
 const asWebsite = (v: unknown): WebsitePresentation => {
   const w = (v && typeof v === "object" ? v : {}) as Partial<WebsitePresentation>;
   return { ...w, sections: Array.isArray(w.sections) ? w.sections : [] };
 };
 
-/** Editor for "Website — Viewport Machine": address, sections with their screenshots, and the presentation settings. */
-export function WebsiteEditor({ body, onBody, errors, focus, onFocus }: Props) {
+/** Editor for the "Website — Viewport Machine" block: address, sections with their screenshots (Content), and the presentation settings (Size and layout). */
+export function WebsiteEditor({ website: value, onChange, errors = {}, focus, onFocus, part }: Props) {
   const uid = useId();
-  const website = asWebsite(body.website);
+  const website = asWebsite(value);
   /** Resolved (bounded) settings drive the warnings and stage list; the panel edits the raw values so typing is never fought. */
   const settings = resolveSettings(website.settings);
   const raw = website.settings;
@@ -58,7 +68,7 @@ export function WebsiteEditor({ body, onBody, errors, focus, onFocus }: Props) {
   const [removing, setRemoving] = useState<WebsiteSection | null>(null);
   const [resetting, setResetting] = useState(false);
 
-  const setWebsite = (next: WebsitePresentation) => onBody({ ...body, website: next });
+  const setWebsite = (next: WebsitePresentation) => onChange(next);
   const setSections = (next: WebsiteSection[]) => setWebsite({ ...website, sections: next });
   const setSection = (i: number, next: WebsiteSection) => setSections(sections.map((s, k) => (k === i ? next : s)));
   const setSettings = (next: WebsiteSettings) => setWebsite({ ...website, settings: next });
@@ -89,17 +99,19 @@ export function WebsiteEditor({ body, onBody, errors, focus, onFocus }: Props) {
 
   const warnings = websiteWarnings(website, settings);
   const urlOk = safeWebsiteUrl(website.url);
-  const sectionErr = errors["website.sections"];
+  const sectionErr = errors.sections;
 
   return (
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5">
+      {part === "content" && (
+      <>
       {/* ── The website ── */}
       <div className="grid gap-4 sm:grid-cols-2">
-        <FieldShell label="Website address" help="The Visit website button appears only for a valid http(s) address. Nothing is captured from the site automatically." error={errors["website.url"]} htmlFor={`${uid}-url`}>
+        <FieldShell label="Website address" help="The Visit website button appears only for a valid http(s) address. Nothing is captured from the site automatically." error={errors.url} htmlFor={`${uid}-url`}>
           <input id={`${uid}-url`} type="url" inputMode="url" className={inputCls} placeholder="https://client-site.com" value={website.url ?? ""} onChange={(e) => setWebsite({ ...website, url: e.target.value })} />
           {website.url?.trim() ? <p className={`text-xs font-medium ${urlOk ? "text-ok" : "text-warn"}`}>{urlOk ? `Button links to ${urlOk}` : "Not a valid address yet: the button stays hidden."}</p> : null}
         </FieldShell>
-        <FieldShell label="Button label" help={`Empty = “${DEFAULT_VISIT_LABEL}”.`} error={errors["website.visitLabel"]} htmlFor={`${uid}-label`}>
+        <FieldShell label="Button label" help={`Empty = “${DEFAULT_VISIT_LABEL}”.`} error={errors.visitLabel} htmlFor={`${uid}-label`}>
           <input id={`${uid}-label`} className={inputCls} maxLength={40} placeholder={DEFAULT_VISIT_LABEL} value={website.visitLabel ?? ""} onChange={(e) => setWebsite({ ...website, visitLabel: e.target.value })} />
         </FieldShell>
       </div>
@@ -139,7 +151,7 @@ export function WebsiteEditor({ body, onBody, errors, focus, onFocus }: Props) {
                       open={open === s.id}
                       settings={settings}
                       errors={errors}
-                      path={`website.sections.${i}`}
+                      path={`sections.${i}`}
                       focus={focus}
                       onToggle={() => openSection(open === s.id ? null : s)}
                       onChange={(next) => setSection(i, next)}
@@ -156,8 +168,11 @@ export function WebsiteEditor({ body, onBody, errors, focus, onFocus }: Props) {
         </SortableList>
       </div>
 
+      </>
+      )}
+
       {/* ── Presentation settings ── */}
-      <SettingsPanel stageCount={planSequence(website, settings).steps.length} settings={editable} usingDefaults={!website.settings} errors={errors} onChange={setSettings} onReset={() => setResetting(true)} />
+      {part === "settings" && <SettingsPanel stageCount={planSequence(website, settings).steps.length} settings={editable} usingDefaults={!website.settings} errors={errors} onChange={setSettings} onReset={() => setResetting(true)} />}
 
       <ConfirmDialog
         open={!!removing}
@@ -276,7 +291,7 @@ function SettingsPanel({ stageCount, settings, usingDefaults, errors, onChange, 
   const uid = useId();
   const m = settings.motion;
   const setMotion = (k: keyof WebsiteSettings["motion"], v: number) => onChange({ ...settings, motion: { ...m, [k]: v } });
-  const widthErr = errors["website.settings.widths"] ?? DEVICES.map((d) => errors[`website.settings.widths.${d}`]).find(Boolean);
+  const widthErr = errors["settings.widths"] ?? DEVICES.map((d) => errors[`settings.widths.${d}`]).find(Boolean);
   const ordered = settings.widths.desktop > settings.widths.tablet && settings.widths.tablet > settings.widths.mobile;
   const motion: { k: keyof WebsiteSettings["motion"]; label: string; unit: string; help: string }[] = [
     { k: "transitionSvh", label: "Transition distance", unit: "% of screen height", help: "How much scrolling each transition takes (the turn to tablet, the narrowing to mobile, the move to side by side, the next section). More = a slower change." },
@@ -316,7 +331,7 @@ function SettingsPanel({ stageCount, settings, usingDefaults, errors, onChange, 
       <div className="grid gap-3">
         {motion.map(({ k, label, unit, help }) => {
           const [lo, hi] = MOTION_LIMITS[k];
-          const err = errors[`website.settings.motion.${k}`];
+          const err = errors[`settings.motion.${k}`];
           return (
             <div key={k} className="grid gap-1">
               <div className="flex items-baseline gap-2 text-xs">

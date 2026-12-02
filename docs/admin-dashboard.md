@@ -67,4 +67,70 @@ Each project stores an optional `layout` in its `body` (JSON, no migration): an 
 Hidden blocks are left off the public page but keep their content; numbered headings (01, 02…) count only the shown blocks.
 The top (back link, name, summary) and the bottom (previous/next, contact) are fixed.
 
+**Picture gallery and frames.** The `gallery` block holds any number of extra pictures (`body.gallery`, up to 60), shown in order, each in its own shape (wide ones: one across the page, then two side by side; upright and square ones: three to a row, and a row of only one or two is centred). `body.frames = "picture"` (Page layout, "Picture frames") makes every frame of that project follow its picture's own shape (nothing cropped, no parallax overscan); missing = the designed shapes. Both are optional JSON in `body` (no migration).
+**Film gallery.** The `films` block holds any number of extra videos (`body.films`, up to 30, each `{src, width?, height?}`), shown in order at their own shape and laid out like the picture gallery (upright reels three to a row, a short last row centred). `body.filmsAutoplay: true` (the box in that block) makes them play muted, on a loop, while on screen.
+**Autoplay.** `body.video.autoplay: true` (the "Play automatically" box under the video uploader) makes the film play muted and on a loop while it is on screen and pause when scrolled away; the controls stay so visitors can turn the sound on. Visitors who ask for reduced motion get the plain player.
+**Title without the summary.** When a project's top summary paragraph (`top.about`) is deleted, the title spans the whole row: one line at the usual size, or, for a name too long for that (wider than 13 em, e.g. “Damascus International Book Fair”), the usual size on balanced, wrapped lines.
+
+**Film spots waiting for their video.** A film gallery item may hold a cover picture (`poster`) instead of, or as well as, its video (`src`): "Add cover pictures" makes one spot per picture, shown on the page at the picture's own shape with a play mark and the label "Reel · video placeholder" until its video is uploaded into that spot, after which the picture becomes the video's cover. Used for the reels projects (Safe Grow, the doctors, Royal Scent), where the slides only have reel frames.
+
+**The idea block without its image.** When the concept image (`idea.image`) is deleted, the block's heading moves to the left column and its text takes the wide column, like the brief (used for "What we did" on the reels projects).
+
+**Summary beside the film.** In a Content and production project whose two showcase pictures are both deleted, the summary (`body.about`) sits in the column beside the production film (showcase part `showcase.text`, edited with the same Summary field; delete the part to leave that column empty).
+
+**Upright videos.** The showcase film keeps its own width and height when uploaded (`body.video.width/height`, optional). An upright one (taller than wide, like a 9:16 reel) is shown at its own shape in the middle of the page, with the two showcase pictures either side; a wide one keeps the 16:9 frame (or its own shape when "Fit to pictures" is on).
+Deploy this code before publishing a project whose layout lists the `gallery` block: older code rejects that block id and leaves the project off the site.
+
 The project editor shows a live preview: it sends the form's current values to a same-origin frame (`/admin/preview/project`, admin only) with `postMessage`, so the page updates as you type, saved or not. Nothing is written until you save.
+
+## Project pages are built from blocks
+
+Every part of a project page is a block: Title, Facts, Pictures row, Picture + text, Text, Gallery, Colours, Credits, Logo panel.
+Each one can be dragged, hidden, duplicated, deleted or added anywhere (Project → Page). Only the “← All work” link at the top and the
+previous / next strip at the bottom are fixed. Stored as `body.page = { v: 2, blocks: [...] }` (JSON, no migration).
+
+- **Older projects keep their content.** A project saved before this has no `page`; the site and the editor build the same page from its
+  older fields (`src/lib/work-page.ts › legacyPage`: layout, deleted parts, replaced pictures, wording, gallery, moodboard, films, colours).
+  The first save in the editor writes `page`; the older fields are never removed (nothing is deleted from the database).
+- **Sizes are choices, never pixels.** Rows: column spans on the 12 columns (presets or set by hand, up to 6 cells, empty cells allowed),
+  frame shape (21:9 … 9:19 or each file's own), same height (cropped) or each keeps its shape, align, row position, gap, staggered cells,
+  a picture under another, browser-window and phone frames. Every block: width (narrow / grid / wide / full bleed), space above
+  (0 · 24 · 40 · 64 · 120), colour band, phones (stack / swipe / hide), motion (animated / still), heading (numbered, left or above).
+- **Project details** (name, category, slug, discipline, client, services, year, summary, cover picture, palette) feed the archive cards and the
+  Title / Facts blocks. Facts and texts can use `{client}`, `{services}`, `{year}`, `{discipline}`, `{about}`, `{status}`.
+- **Preview**: each block and picture is outlined; tags read “4.2” (block 4, picture 2), matching the editor. Clicking a picture opens its block.
+- **New project → Start from**: the standard case study, a template (Brand identity, Campaign, Digital, Content and production, Video only) or
+  “Copy the layout of” another project. Inside a project: “Start the page again from a template” (undoable until saved).
+- Media “used in” and “Replace this file” already search the whole body, so they cover the blocks.
+- Code: `src/lib/work-blocks.ts` (options, presets), `src/lib/work-page.ts` (older projects, numbering), `src/lib/work-templates.ts`,
+  `src/components/work/CustomBlock.tsx` (`PageBlockView`), `work.css` (`.wk-bk`, `.wk-row`), `src/components/admin/PageBuilder.tsx`,
+  `CustomBlockEditor.tsx` (`BlockEditor`), `AddBlockMenu.tsx`. `PageContent.tsx`, `PageLayoutEditor.tsx`, `PageImages.tsx`, `GalleryEditor.tsx`,
+  `FilmGalleryEditor.tsx` and `part-api.ts` are no longer used by the editor.
+- A row's or Picture + text's **Frame shape** applies to every picture in it (any picture's own shape is cleared); a single picture can still get its
+  own shape under “Shape, frame and position”, and the editor marks it “Own shape 3:4”. A row with one picture has **Picture size** (full row, 10, 8, 6
+  or 4 of 12, centred by default). In a “same height” row the first of the narrowest pictures sets the height and nothing is pushed down.
+- The dashboard preview also shows empty galleries, colour strips and logo panels (a dashed note) and empty gallery spots, so they can be found and filled;
+  the website leaves them off until they have content.
+- Section numbers count only the numbered blocks that are shown (the older page also counted an empty Moodboard, so a few later numbers move down by one).
+
+**Before moving projects to production:** deploy this code first. Older code does not know `page` and would ignore every change made with blocks.
+
+## Editing one block at a time
+
+- Only one block is open at a time: the block being edited.
+- It is framed in blue in the list and in the preview, and the rest of the preview fades back.
+- Click any block in the preview to edit it. Clicking a picture also jumps to its uploader on the Content tab.
+- Hovering a block (in the preview or in the list) shows a dashed frame and its number and name.
+- The blue bar on the edited block in the preview has Up, Down, Duplicate, Hide and Done. Esc also closes the block.
+- Each block's settings are in three tabs:
+  - Content: pictures, videos, words, heading.
+  - Size and layout: picture size and shape, columns, heights, width, space above.
+  - Colour, phones, motion: band colour, phones and tablets, animation.
+- The tab stays the same when you switch blocks, so sizes are quick to compare.
+- Picture tags (4.1, 4.2…) show only on the edited block's pictures.
+- A block with nothing in it yet (text with no words, facts, credits, gallery or colours with no items) shows a dashed note in the preview only, so a new block can always be seen and clicked. On the website an empty block still shows nothing.
+- A new block is selected at once, and the preview scrolls to it (again once the preview has grown, for a block added at the end).
+- Code:
+  - `ProjectLivePreview.tsx` draws the frames and the bar inside the preview frame.
+  - `ProjectLivePane.tsx` carries `rmz-select` and `rmz-block-action` messages.
+  - `ProjectEditor.tsx` holds the selection and runs the bar's actions (they go into undo).

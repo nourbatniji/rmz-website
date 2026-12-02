@@ -1,21 +1,21 @@
 # Website — Viewport Machine (project presentation)
 
-Approved prototype B, integrated as a selectable presentation for project pages. Older projects (no `presentation` field) keep the standard page unchanged.
+Approved prototype B, integrated as a **page block** ("Website — Viewport Machine") of the block-built project page (src/lib/work-blocks.ts). Add it from "Add a block" (group Website) or start a page from the "Website — Viewport Machine" template. Every other block and every older project is unchanged.
 
 ## Where things live
 - `src/content/website-presentation.ts`: types, approved defaults, limits, sequence planning, editor warnings (client-safe, no zod).
-- `src/content/schemas.ts`: `websitePresentationSchema`, plus two optional fields on `projectBodySchema` (`presentation`, `website`). Stored in `Project.body`, so there is **no migration**.
+- `src/content/work-types.ts` / `src/content/schemas.ts`: the `website` variant of `PageBlock` (block base fields + the presentation fields below), validated with the other page blocks. Stored in `Project.body.page`, so there is **no migration**.
+- `src/lib/work-blocks.ts` (block type, preset, title, emptied copy), `src/lib/work-page.ts` (`blockRenders`: drawn only with at least one stage), `src/lib/work-templates.ts` (template).
 - `src/components/work/website/WebsiteViewport.tsx` + `website-viewport.css`: the renderer (machine, static presentation, inspect dialog).
-- `src/components/work/ProjectCase.tsx`: draws the presentation in the main image's place. Execution, showcase and image strip are not drawn in this mode (their content is kept). Shows "Visit website ↗" under the summary for a valid http(s) address only.
-- `src/components/admin/website/`: `WebsiteEditor` (address, label, sections, settings), `ShotField` (one device screenshot), `MediaPicker` (media library).
+- `src/components/work/CustomBlock.tsx` (`case "website"`): the block, with its optional heading and a "Visit website ↗" button above the presentation for a valid http(s) address only. The block's Motion "Still" draws the static presentation for everyone. `ProjectCase` sets the next-project name a size down on pages with a website block.
+- `src/components/admin/website/`: `WebsiteEditor` (Content tab: address, label, sections; Size and layout tab: viewports and motion), `ShotField` (one device screenshot), `MediaPicker` (media library). Wired into `CustomBlockEditor` / `PageBuilder`.
 - `src/app/admin/preview/project/[id]`: admin-only saved version of any project (draft or published) with full motion.
 - `src/app/admin/preview/project/[id]/live` + `DraftMotionPreview`: admin-only, full size, full motion, drawn from the editor's **unsaved** values while that project's editor is open in the same browser (BroadcastChannel); otherwise the saved version.
-- `ProjectLivePane`: the editor's preview, **Still** (every stage as an inspectable plate) or **Animated** (the real page with its scroll motion, from the unsaved values, inside a true-size screen).
+- `ProjectLivePane`: the editor's preview, **Still** (the block editing view; the website block as inspectable plates) or **Animated** (`ProjectMotionPreview`: the real page with its scroll motion, from the unsaved values, inside a true-size screen).
 
-## Data (`body.website`)
+## Data (a block in `body.page.blocks`)
 ```
-presentation: "standard" | "website-viewport"      (missing = standard)
-website: {
+{ id, type: "website", …block base (heading, width, space, background, mobile, motion),
   url?: string            // Visit button only when valid http(s)
   visitLabel?: string     // empty = "Visit website"
   sections: [{ id, name, note?, hidden?, shots: { desktop?, tablet?, mobile? } }]   // ≤ 24
@@ -37,4 +37,4 @@ The three motion values are independent: transition distance = how much scrollin
 - Images mount progressively (current stage + 2 ahead), load lazily, and no layer is promoted with `will-change`.
 
 ## Dashboard
-Projects → a project → **2 · Presentation**: type, website address and button label, sections (add, duplicate, hide, remove, drag or keyboard to reorder; name, annotation, desktop/tablet/mobile screenshot via upload, media library or address, alt text, fill-and-crop or show-whole, crop position), presentation settings with **Reset to approved defaults** (content untouched). "Inspect in the preview" opens one stage in the preview: in Still mode it is outlined and scrolled into view; in Animated mode (and in the full-size animated tab) the presentation jumps straight to that stage without replaying the ones before it. "Open animated preview full size" opens `/admin/preview/project/<id>/live`; "saved version" opens `/admin/preview/project/<id>`. Draft/save/publish work as for every project. Nothing is ever captured from the website automatically.
+Projects → a project → **Page** → the website block → **Content**: website address and button label, sections (add, duplicate, hide, remove, drag or keyboard to reorder; name, annotation, desktop/tablet/mobile screenshot via upload, media library or address, alt text, fill-and-crop or show-whole, crop position). **Size and layout**: tablet stage, comparison, viewport widths, transition distance, inspection hold, smoothing, **Reset to approved defaults** (content untouched), plus the block's width and space. **Colour, phones, motion**: band colour, show/hide on phones, scroll sequence or still. "Inspect in the preview" opens one stage in the preview: in Still mode it is outlined and scrolled into view; in Animated mode (and in the full-size animated tab) the presentation jumps straight to that stage without replaying the ones before it. "Animated, full size" opens `/admin/preview/project/<id>/live`; "Saved version" opens `/admin/preview/project/<id>`. Draft/save/publish work as for every project. Nothing is ever captured from the website automatically.

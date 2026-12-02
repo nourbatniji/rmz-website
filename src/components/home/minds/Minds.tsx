@@ -2,7 +2,6 @@
 
 import "./minds.css";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
-import { flushSync } from "react-dom";
 import type { MindsContent } from "@/content/types";
 import { useEntrance } from "@/lib/use-entrance";
 
@@ -48,11 +47,13 @@ export function Minds({ content }: { content: MindsContent }) {
   const uid = useId();
   const initial = Math.max(0, items.findIndex((i) => i.id === content.initialOpenId));
   const [sel, setSel] = useState(initial);
+  const [extra, setExtra] = useState<number[]>([]); // phone / tablet: minds dropped open by scrolling (or a tap) on top of `sel`
   const n = items.length;
   const rootRef = useRef<HTMLElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const hoverT = useRef(0); // hover-to-open (mouse only): a short rest on a column / row opens it
   const hoverI = useRef(-1);
+  const took = useRef(false); // phone / tablet: the visitor has tapped / hovered a mind — no more automatic drops this visit
   // Desktop scroll-linked reveal. The columns are laid out at their FINAL size from the start (nothing reflows); each `.mind` (the single outer wrapper
   // holding the red panel, the cream card, portrait, name, role, biography — everything) is masked from the bottom with clip-path, its top edge fixed at
   // the junction; nothing is scaled, translated or faded. Everything starts completely hidden (0 %). `--rp` (0…1) is a pure function of the scroll
@@ -137,73 +138,75 @@ export function Minds({ content }: { content: MindsContent }) {
       off();
     };
   }, [n]);
-  // Phone / tablet accordion: every row starts shut. Mind 04 drops open each time the list scrolls into view, and shuts again once the list has scrolled
-  // completely out of view (above or below), so it drops again on the way back. Desktop keeps its initially open column.
+  // Phone / tablet accordion: every row starts shut; MAX_DROPS minds, picked at random once per page load, each drop open by itself when the visitor
+  // scrolls down to it (its row reaches the middle band of the screen) — the first time only — and STAY open. The other minds stay shut until tapped.
+  // A tap on a mind ends the automatic drops (the visitor has taken over). Desktop keeps its initially open column.
   useEffect(() => {
     const list = listRef.current;
     if (!list) return;
     const mq = window.matchMedia(DESKTOP);
-    let enter: IntersectionObserver | null = null;
-    let leave: IntersectionObserver | null = null;
-    let wait = 0; // the drop starts a beat after the list has been reached
-    const root = rootRef.current;
-    const close = () => {
-      window.clearTimeout(wait);
-      const above = list.getBoundingClientRect().bottom <= 0;
-      const h0 = list.offsetHeight;
-      if (root) root.dataset.snap = "1"; // no height transition while it is out of sight: the collapse must be instant
-      flushSync(() => setSel((s) => (s < 0 ? s : -1)));
-      if (above) window.scrollBy(0, list.offsetHeight - h0); // keep what is on screen where it was when the list above it collapses
-      if (root) delete root.dataset.snap;
-    };
+    const MAX_DROPS = 3;
+    const chosen = new Set(
+      Array.from({ length: n }, (_, i) => i)
+        .map((i) => ({ i, r: Math.random() }))
+        .sort((p, q) => p.r - q.r)
+        .slice(0, Math.min(MAX_DROPS, n))
+        .map((o) => o.i),
+    );
+    const dropped = new Set<number>();
+    let reach: IntersectionObserver | null = null;
     const arm = () => {
-      enter?.disconnect();
-      leave?.disconnect();
-      window.clearTimeout(wait);
-      enter = leave = null;
+      reach?.disconnect();
+      reach = null;
+      setExtra([]);
       if (mq.matches) {
         setSel((s) => (s < 0 ? initial : s));
         return;
       }
       setSel(-1);
-      enter = new IntersectionObserver(
+      took.current = false;
+      // a picked mind drops when its row comes into the middle band of the screen (25 % – 65 % of the height)
+      reach = new IntersectionObserver(
         (entries) => {
-          window.clearTimeout(wait);
-          if (!entries[entries.length - 1].isIntersecting) return;
-          wait = window.setTimeout(() => setSel((s) => (s < 0 ? Math.min(3, n - 1) : s)), 450);
+          for (const e of entries) {
+            if (!e.isIntersecting || took.current) continue;
+            const i = Array.prototype.indexOf.call(list.children, e.target);
+            if (!chosen.has(i) || dropped.has(i)) continue;
+            dropped.add(i);
+            setExtra((x) => (x.includes(i) ? x : [...x, i]));
+          }
         },
-        { rootMargin: "0px 0px -40% 0px", threshold: 0.3 },
+        { rootMargin: "-25% 0px -35% 0px", threshold: 0 },
       );
-      leave = new IntersectionObserver(
-        (entries) => {
-          if (!entries[entries.length - 1].isIntersecting) close();
-        },
-        { threshold: 0 },
-      );
-      enter.observe(list);
-      leave.observe(list);
+      for (const li of Array.from(list.children)) reach.observe(li);
     };
     arm();
     mq.addEventListener("change", arm);
     return () => {
       mq.removeEventListener("change", arm);
-      enter?.disconnect();
-      leave?.disconnect();
-      window.clearTimeout(wait);
+      reach?.disconnect();
     };
   }, [n, initial]);
-  // Mouse hover opens a column (desktop) or drops a row (phone / tablet). It reacts only to real pointer MOVEMENT (never to rows sliding under a still cursor while
-  // another one closes) and after a brief rest, so the accordion cannot cascade. Touch keeps tap-to-open; keyboard / click are unchanged.
+  // Click / tap: desktop opens that column (one at a time). Phone / tablet: a tap opens or closes that mind on its own — several can be open, as the
+  // arrival drops leave them — and cancels any drop still to come.
+  const toggle = (i: number, isOpen: boolean) => {
+    took.current = true;
+    if (window.matchMedia(DESKTOP).matches) { setSel(i); return; }
+    if (!isOpen) { setExtra((x) => (x.includes(i) ? x : [...x, i])); return; }
+    if (i === sel) setSel(-1);
+    setExtra((x) => x.filter((v) => v !== i));
+  };
+  // Desktop: mouse hover opens a column. It reacts only to real pointer MOVEMENT (never to columns sliding under a still cursor while another one closes)
+  // and after a brief rest. Phone / tablet: hover does nothing — a mind opens on click / tap only. Keyboard / click are unchanged everywhere.
   const onHover = (e: ReactPointerEvent<HTMLUListElement>) => {
-    if (e.pointerType !== "mouse") return;
+    if (e.pointerType !== "mouse" || !window.matchMedia(DESKTOP).matches) return; // desktop only: phones / tablets open a mind on click / tap, never on hover
     const li = (e.target as HTMLElement).closest("li");
     const i = li ? Array.prototype.indexOf.call(e.currentTarget.children, li) : -1;
     if (i < 0 || i === hoverI.current) return;
     hoverI.current = i;
     window.clearTimeout(hoverT.current);
     if (i === sel) return;
-    const desk = window.matchMedia(DESKTOP).matches;
-    hoverT.current = window.setTimeout(() => setSel(i), desk ? 50 : 140);
+    hoverT.current = window.setTimeout(() => setSel(i), 50);
   };
   const onHoverEnd = () => {
     hoverI.current = -1;
@@ -222,14 +225,14 @@ export function Minds({ content }: { content: MindsContent }) {
 
         <ul ref={listRef} className="minds-list" style={{ "--n": n } as CSSProperties} onPointerMove={onHover} onPointerLeave={onHoverEnd}>
           {items.map((item, i) => {
-            const open = i === sel;
+            const open = i === sel || extra.includes(i);
             // Desktop geometry: left = columns before × (closed + gap) + the open column's extra width if it precedes.
             const left = `calc(${i} * (var(--shut) + var(--gap))${i > sel ? " + (var(--open) - var(--shut))" : ""})`;
             const style = { "--l": left, "--w": open ? "var(--open)" : "var(--shut)", "--i": i } as CSSProperties;
             const plateId = `${uid}-p${i}`;
             return (
               <li key={item.id} className={`mind ${open ? "mind-open" : ""}`} style={style}>
-                <button type="button" className="mind-cover" aria-expanded={open} aria-controls={plateId} onClick={() => setSel(i)}>
+                <button type="button" className="mind-cover" aria-expanded={open} aria-controls={plateId} onClick={() => toggle(i, open)}>
                   <span className="mind-num t-meta" aria-hidden="true">
                     {item.number}
                   </span>

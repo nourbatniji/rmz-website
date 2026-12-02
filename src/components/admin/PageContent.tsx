@@ -6,11 +6,14 @@ import { VideoField } from "./form/VideoField";
 import { PROJECT_FIELDS } from "./form/section-specs";
 import type { Errors, Obj } from "./form/spec";
 import { makePartApi, type PartApi } from "./part-api";
+import { FilmGalleryEditor } from "./FilmGalleryEditor";
+import { GalleryEditor } from "./GalleryEditor";
 import { SlotCard } from "./PageImages";
 
 /** Which project field fills each text part of the page. Text parts without a field (fixed captions) are not editable here. */
 const TEXT_FIELD: Record<string, string> = {
   "top.about": "about",
+  "showcase.text": "about",
   "meta.client": "client",
   "meta.services": "services",
   "meta.year": "year",
@@ -99,7 +102,13 @@ function VideoPart({ e, body, onBody, api }: { e: PageElement; body: Obj; onBody
         <p className={`min-w-0 flex-1 text-sm font-bold ${deleted ? "line-through opacity-55" : ""}`}>Video · {e.label}</p>
         <Switch label={e.label} deleted={deleted} onClick={() => api.setHidden(e.id, !deleted)} />
       </div>
-      {!deleted && <VideoField label="Drop the video here" help="MP4 or WebM, up to 100 MB. 16:9 fits best. Until one is added the page shows a labelled placeholder." value={video} onChange={(next) => onBody({ ...body, video: next })} />}
+      {!deleted && <VideoField label="Drop the video here" help="MP4 or WebM, up to 100 MB. A wide (16:9) video fills the film frame; an upright one (like a 9:16 reel) is shown at its own shape, between the two showcase pictures. Until one is added the page shows a labelled placeholder." value={video} onChange={(next) => onBody({ ...body, video: next && video?.autoplay === true ? { ...next, autoplay: true } : next })} />}
+      {!deleted && video && (
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={video.autoplay === true} onChange={(ev) => { const { autoplay: _drop, ...rest } = video; void _drop; onBody({ ...body, video: ev.target.checked ? { ...rest, autoplay: true } : rest }); }} />
+          Play automatically: muted and on a loop while it is on screen (visitors can turn the sound on)
+        </label>
+      )}
     </div>
   );
 }
@@ -108,8 +117,7 @@ function VideoPart({ e, body, onBody, api }: { e: PageElement; body: Obj; onBody
  * Everything on a project page, top to bottom, in the same order as the live preview (and following the block order set in Page layout).
  * Each block shows its pictures and its texts together, in the order they sit on the page.
  */
-export function PageContent({ body, category, onBody, errors, onActive, flashId, website = false }: { body: Obj; category: string; onBody: (next: Obj) => void; errors: Errors; onActive?: (id: string | null) => void; flashId?: string | null; /** "Website — Viewport Machine": its picture blocks are not drawn, the main image only feeds the archive card. */ website?: boolean }) {
-  const NOT_DRAWN: BlockId[] = ["execution", "showcase", "strip"];
+export function PageContent({ body, category, onBody, errors, onActive, flashId }: { body: Obj; category: string; onBody: (next: Obj) => void; errors: Errors; onActive?: (id: string | null) => void; flashId?: string | null }) {
   const api = makePartApi(body, onBody);
   const nums = new Map(imageSlots(body.layout, category).map((s) => [s.el.id, s.n]));
   const layout = resolveLayout(body.layout);
@@ -144,16 +152,19 @@ export function PageContent({ body, category, onBody, errors, onActive, flashId,
         "top",
       )}
       {layout
-        .filter((b) => b.show && !(website && NOT_DRAWN.includes(b.id)))
+        .filter((b) => b.show)
         .map((b) => {
+          if (b.id === "gallery") return block(BLOCK[b.id].label, BLOCK[b.id].about, <GalleryEditor body={body} onBody={onBody} />, b.id);
+          if (b.id === "moodboard") return block(BLOCK[b.id].label, BLOCK[b.id].about, <>{fixed("moodboard")}<GalleryEditor body={body} onBody={onBody} field="moodboard" name="Moodboard" max={30} /></>, b.id);
+          if (b.id === "films") return block(BLOCK[b.id].label, BLOCK[b.id].about, <FilmGalleryEditor body={body} onBody={onBody} />, b.id);
+          if (b.id === "colours") return block(BLOCK[b.id].label, BLOCK[b.id].about, <>{fixed("colours")}<Fields fields={[FIELD.colours]} value={body} onChange={onBody} path="" errors={errors} /></>, b.id);
           const parts = elementsOf(b.id, category);
           const texts = fixedTextsOf(b.id, category);
           if (!parts.length && !texts.length) return null;
           const heading = texts.filter((t) => t.id.endsWith(".heading"));
-          const isCard = website && b.id === "hero";
           return block(
-            isCard ? "Archive card image" : BLOCK[b.id].label,
-            isCard ? "With the Website presentation this picture is used only on the project card in the work archive; the page shows the Viewport Machine in this place." : BLOCK[b.id].about,
+            BLOCK[b.id].label,
+            BLOCK[b.id].about,
             <>
               {heading.map((t) => <WordingPart key={t.id} id={t.id} label={t.label} def={t.def} body={body} onBody={onBody} onActive={onActive} />)}
               {parts.map(renderPart)}
@@ -162,8 +173,7 @@ export function PageContent({ body, category, onBody, errors, onActive, flashId,
             b.id,
           );
         })}
-      {block("Page colours", "The four colours the page and the brand panel use.", <Fields fields={[FIELD.palette]} value={body} onChange={onBody} path="" errors={errors} />, "palette")}
-      {website && <p className="rounded-lg border border-dashed border-fg/20 px-3 py-2 text-xs text-fg/55">Not drawn with the Website presentation: {NOT_DRAWN.map((id) => BLOCK[id].label).join(", ")}. Their pictures and wording are kept and come back if you switch to the standard presentation.</p>}
+      {block("Page colours", "The four colours behind placeholder art and the brand panel. To show colours on the page, use the Colours block.", <Fields fields={[FIELD.palette]} value={body} onChange={onBody} path="" errors={errors} />, "palette")}
       {offPage.length > 0 && <p className="rounded-lg border border-dashed border-fg/20 px-3 py-2 text-xs text-fg/55">Not on the page right now: {offPage.join(", ")}. Turn them back on under Page layout.</p>}
     </div>
   );

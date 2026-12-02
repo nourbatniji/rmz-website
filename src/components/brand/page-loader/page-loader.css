@@ -7,8 +7,10 @@
 .rmz-loader[data-state="off"] { display: none; }
 @keyframes rmz-loader-failsafe { to { visibility: hidden; pointer-events: none; } }
 
-/* The artwork is a square (1080) with generous black around the lockup: on narrow screens it is allowed to be wider than the viewport (the cover clips it). */
-.rmz-loader__svg { display: block; width: min(120vw, 900px); height: auto; aspect-ratio: 1; }
+/* The artwork is a square (1080) with generous black around the lockup: on narrow screens it is allowed to be wider than the viewport (the cover clips it).
+   Centred on the cover's midpoint by position, not by the grid: a grid item wider than the cover sits in a track that starts at the left edge, so on
+   phones (120vw) the logo was pushed 10vw to the right. `translate` (not `transform`) so it never collides with an animated transform. */
+.rmz-loader__svg { position: absolute; left: 50%; top: 50%; translate: -50% -50%; display: block; width: min(120vw, 900px); max-width: none; height: auto; aspect-ratio: 1; }
 
 /* Restrained activity indicator: a hairline with a short light travelling along it. Shown only while HOLDING (the logo is resolved and the first view is not ready yet)
    and, before the script has taken over, if that takes noticeably long. It never moves the logo and has no percentage. */

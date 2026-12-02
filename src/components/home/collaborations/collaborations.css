@@ -27,8 +27,13 @@
 .cm-field:not([data-ready]) .cm-logo { position: static; transform: none; }
 .cm-field:not([data-ready]) .cm-magnet, .cm-field:not([data-ready]) .cm-lines { display: none; }
 
+/* tablets: not pinned (ClosingCover pins from 1024 only), so the section gets its own breathing room around the scaled desktop composition */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .cm-wrap { padding: 72px var(--gutter) 64px; }
+  .cm-field { margin-top: 40px; }
+}
 @media (max-width: 767px) {
-  .cm-wrap { padding: 44px var(--gutter) 36px; }
-  .cm-field { margin-top: 18px; min-height: 340px; }
+  .cm-wrap { padding: 48px var(--gutter) 44px; }
+  .cm-field { margin-top: 32px; min-height: 420px; }
   .cm-magnet { font-size: 14px; }
 }

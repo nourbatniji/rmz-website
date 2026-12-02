@@ -8,7 +8,6 @@ import type { WorkContent, WorkProject } from "@/content/work-types";
 import { pointerOverCards } from "@/lib/use-pinned-skip";
 import { useWheelSteps } from "@/lib/use-wheel-steps";
 import { useMedia } from "@/lib/use-media";
-import { attachStepScroll, type StepScroll } from "@/lib/step-scroll";
 import "./work.css";
 
 /**
@@ -57,12 +56,15 @@ export function WorkArchive({ label, headingLead, headingEmphasis, intro, catego
   const reduced = useMedia("(prefers-reduced-motion: reduce)", true); // server / no-JS = unpinned
   const live = !reduced && n > 1;
   const narrow = useMedia("(max-width: 1023px)", false);
-  const scrollMode = live && narrow; // phone / tablet: the section pins and the scroll position moves the cards. Desktop: the cards step only while the pointer is over them
+  // Phone / tablet: the section is ordinary page flow (no pinning, the scroll never moves the cards). The cards move by a finger swipe or the arrows, one
+  // project per swipe, and once — the first time the stage comes into view — they swipe on their own to the next project, to show they can. Desktop: the
+  // cards step only while the pointer is over them.
+  const swipeMode = live && narrow;
   const rootRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const pinRef = useRef<HTMLDivElement>(null); // the stage
   const boxRef = useRef<HTMLDivElement>(null); // the scaled artboard
-  const stepsRef = useRef<StepScroll | null>(null); // phone / tablet: one swipe or wheel gesture = one project
+  const autoDone = useRef(false); // phone / tablet: the one automatic swipe has happened (or the visitor moved the cards first)
 
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
@@ -161,47 +163,40 @@ export function WorkArchive({ label, headingLead, headingEmphasis, intro, catego
     const to = clamp(j, 0, n - 1);
     targetRef.current = to;
     if (!live) { apply(to); return; }
-    if (scrollMode && stepsRef.current) { stepsRef.current.goTo(to); return; }
+    autoDone.current = true;
     animateTo(to);
   };
   const step = (k: number) => goTo(targetRef.current + k);
 
-  // Phone / tablet: scroll position → card position (continuous, like a swipe that follows the page).
+  // Phone / tablet: one automatic swipe (01 → 02) the first time most of the stage is on screen, then the cards wait for a finger or the arrows.
   useEffect(() => {
-    if (!scrollMode || opening) return;
-    const tr = trackRef.current, pin = pinRef.current;
-    if (!tr || !pin) return;
-    let raf = 0;
-    const paint = () => {
-      raf = 0;
-      const ex = Math.max(1, tr.offsetHeight - pin.offsetHeight);
-      const p = clamp((hhRef.current - tr.getBoundingClientRect().top) / ex, 0, 1);
-      const v = p * (n - 1);
-      window.cancelAnimationFrame(animRef.current);
-      targetRef.current = Math.round(v);
-      apply(v);
-    };
-    const kick = () => { if (!raf) raf = window.requestAnimationFrame(paint); };
-    const exOf = () => Math.max(1, tr.offsetHeight - pin.offsetHeight);
-    const steps = attachStepScroll({
-      count: n,
-      seated: () => { const r = tr.getBoundingClientRect(); return r.top <= hhRef.current + 2 && r.bottom - hhRef.current >= pin.offsetHeight - 2; },
-      index: () => Math.round(clamp((hhRef.current - tr.getBoundingClientRect().top) / exOf(), 0, 1) * (n - 1)),
-      target: (i) => window.scrollY + tr.getBoundingClientRect().top - hhRef.current + (i / Math.max(1, n - 1)) * exOf(),
-    });
-    stepsRef.current = steps;
-    paint();
-    window.addEventListener("scroll", kick, { passive: true });
-    window.addEventListener("resize", kick);
-    return () => { steps.destroy(); if (stepsRef.current === steps) stepsRef.current = null; window.removeEventListener("scroll", kick); window.removeEventListener("resize", kick); window.cancelAnimationFrame(raf); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scrollMode, opening, n]);
+    if (!swipeMode || opening || n < 2 || autoDone.current) return;
+    const pin = pinRef.current;
+    if (!pin) return;
+    let t = 0;
+    const io = new IntersectionObserver(
+      (entries) => {
+        window.clearTimeout(t);
+        if (!entries[entries.length - 1].isIntersecting || autoDone.current) return;
+        t = window.setTimeout(() => {
+          if (autoDone.current || targetRef.current !== 0) return;
+          autoDone.current = true;
+          targetRef.current = 1;
+          animateTo(1);
+          io.disconnect();
+        }, 600);
+      },
+      { threshold: 0.6 },
+    );
+    io.observe(pin);
+    return () => { io.disconnect(); window.clearTimeout(t); };
+  }, [swipeMode, opening, n, animateTo]);
 
   // Desktop: with the pointer over the cards, a scroll that arrives at the section (from above or below) must not carry the section past before the cards can be used.
   // While the stage is still approaching its seat (or has just been scrolled a little past the end of the dwell going back up), the wheel is taken and the page glides the
   // last bit into place; the momentum of that gesture is swallowed, and the next gesture steps the cards.
   useEffect(() => {
-    if (!live || scrollMode || opening) return;
+    if (!live || narrow || opening) return;
     let until = 0;
     let raf = 0;
     const glide = (to: number) => {
@@ -232,14 +227,14 @@ export function WorkArchive({ label, headingLead, headingEmphasis, intro, catego
     };
     window.addEventListener("wheel", onWheel, { passive: false });
     return () => { window.removeEventListener("wheel", onWheel); window.cancelAnimationFrame(raf); };
-  }, [live, scrollMode, opening]);
+  }, [live, narrow, opening]);
 
   useWheelSteps({
-    active: live && !opening,
-    over: (e) => (scrollMode ? !!stepsRef.current?.seated() : overCards(e)),
+    active: live && !narrow && !opening,
+    over: overCards,
     settle: true,
-    canStep: (dir) => (scrollMode ? !!stepsRef.current?.canStep(dir) : dir > 0 ? targetRef.current < n - 1 : targetRef.current > 0),
-    step: (dir) => (scrollMode ? stepsRef.current?.step(dir) : goTo(targetRef.current + dir)),
+    canStep: (dir) => (dir > 0 ? targetRef.current < n - 1 : targetRef.current > 0),
+    step: (dir) => goTo(targetRef.current + dir),
   });
 
   const setCat = (id: "all" | WorkProject["category"]) => {
@@ -248,8 +243,6 @@ export function WorkArchive({ label, headingLead, headingEmphasis, intro, catego
     targetRef.current = 0;
     window.cancelAnimationFrame(animRef.current);
     apply(0);
-    const tr = trackRef.current;
-    if (scrollMode && tr && tr.getBoundingClientRect().top < hhRef.current) window.scrollTo({ top: window.scrollY + tr.getBoundingClientRect().top - hhRef.current });
   };
   const count = (id: "all" | WorkProject["category"]) => (id === "all" ? all.length : all.filter((p) => p.category === id).length);
   const filterLabel = categories.find((c) => c.id === filter)?.label ?? "";
@@ -268,7 +261,7 @@ export function WorkArchive({ label, headingLead, headingEmphasis, intro, catego
     if (e.key === "ArrowLeft") { e.preventDefault(); step(-1); }
     else if (e.key === "ArrowRight") { e.preventDefault(); step(1); }
   };
-  const onDown = (e: PointerEvent) => { if (scrollMode) return; downX.current = e.clientX; swiped.current = false; };
+  const onDown = (e: PointerEvent) => { downX.current = e.clientX; swiped.current = false; };
   const onUp = (e: PointerEvent) => {
     if (downX.current == null) return;
     const dx = e.clientX - downX.current;

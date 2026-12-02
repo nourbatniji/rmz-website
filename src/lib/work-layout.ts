@@ -10,7 +10,11 @@ export const PAGE_BLOCKS = [
   { id: "idea", label: "The idea", about: "The idea and the key points, with a concept image." },
   { id: "execution", label: "Execution pictures", about: "Large picture blocks under “The execution”. Demo art until real images are added." },
   { id: "showcase", label: "Category showcase", about: "The extra block for this category: logo system, film, screens or production." },
+  { id: "films", label: "Film gallery", about: "Any number of extra videos, each shown at its own shape (upright reels three to a row)." },
+  { id: "colours", label: "Colours", about: "A small strip of the project's colours, each with its HEX and RGB. Only shown when colours are added." },
   { id: "strip", label: "Image strip", about: "Three square pictures." },
+  { id: "gallery", label: "Picture gallery", about: "Any number of extra pictures, each shown in its own shape (nothing cropped)." },
+  { id: "moodboard", label: "Moodboard", about: "Reference pictures under a numbered “Moodboard” heading, each in its own shape, side by side, four to a row. Only shown when pictures are added." },
   { id: "outcome", label: "The outcome", about: "What was delivered." },
   { id: "credits", label: "Credits", about: "Who did what." },
 ] as const;
@@ -21,7 +25,7 @@ export type LayoutItem = { id: BlockId; show: boolean };
 const IDS = PAGE_BLOCKS.map((b) => b.id) as readonly string[];
 export const isBlockId = (v: unknown): v is BlockId => typeof v === "string" && IDS.includes(v);
 
-/** Saved layout → full ordered list. Unknown or repeated ids are dropped; blocks added later appear at the end, shown. No saved layout = the original page. */
+/** Saved layout → full ordered list. Unknown or repeated ids are dropped; a block added to the site after the layout was saved appears, shown, right after the block that comes before it in the default order. No saved layout = the original page. */
 export function resolveLayout(saved: unknown): LayoutItem[] {
   const out: LayoutItem[] = [];
   const seen = new Set<string>();
@@ -33,7 +37,19 @@ export function resolveLayout(saved: unknown): LayoutItem[] {
       out.push({ id, show: (it as { show?: unknown }).show !== false });
     }
   }
-  for (const b of PAGE_BLOCKS) if (!seen.has(b.id)) out.push({ id: b.id, show: true });
+  PAGE_BLOCKS.forEach((b, k) => {
+    if (seen.has(b.id)) return;
+    let at = 0;
+    for (let j = k - 1; j >= 0; j--) {
+      const i = out.findIndex((x) => x.id === PAGE_BLOCKS[j].id);
+      if (i >= 0) {
+        at = i + 1;
+        break;
+      }
+    }
+    out.splice(at, 0, { id: b.id, show: true });
+    seen.add(b.id);
+  });
   return out;
 }
 
@@ -62,7 +78,7 @@ const SHOWCASE: Record<string, PageElement[]> = {
   brand: [el("showcase.logo", "showcase", "Logo system panel", "other"), el("showcase.swatches", "showcase", "Colour swatches", "other")],
   camp: [el("showcase.film", "showcase", "Key film", "video"), el("showcase.image1", "showcase", "Reel picture 1", "image", "Tall picture, left of the two reels beside the film", "9:16"), el("showcase.image2", "showcase", "Reel picture 2", "image", "Tall picture, right of the two reels beside the film", "9:16"), el("showcase.caption", "showcase", "Reels caption", "text", undefined, undefined, "Reels · 9:16 placeholders")],
   dig: [el("showcase.image1", "showcase", "Desktop screen", "image", "Big picture inside the browser window frame", "16:10"), el("showcase.image2", "showcase", "Mobile screen", "image", "Tall picture inside the phone frame, on the right", "9:19"), el("showcase.caption", "showcase", "Screens caption", "text", undefined, undefined, "Selected screens and responsive view. Interaction demo to be linked when the live site is verified.")],
-  cont: [el("showcase.image1", "showcase", "Square picture", "image", "Square picture, top left, beside the production film", "1:1"), el("showcase.image2", "showcase", "Wide picture", "image", "Wide picture under the square one", "3:2"), el("showcase.film", "showcase", "Production film", "video")],
+  cont: [el("showcase.image1", "showcase", "Square picture", "image", "Square picture, top left, beside the production film", "1:1"), el("showcase.image2", "showcase", "Wide picture", "image", "Wide picture under the square one", "3:2"), el("showcase.text", "showcase", "Summary beside the film (shown when both pictures are deleted)", "text"), el("showcase.film", "showcase", "Production film", "video")],
 };
 
 const FIXED_ELEMENTS: Record<string, PageElement[]> = {
@@ -96,6 +112,8 @@ const FIXED_TEXTS: Record<string, FixedText[]> = {
   brief: [{ id: "brief.heading", label: "Section heading", def: "The brief" }],
   idea: [{ id: "idea.heading", label: "Section heading", def: "The idea" }],
   execution: [{ id: "execution.heading", label: "Section heading", def: "The execution" }],
+  colours: [{ id: "colours.heading", label: "Section heading", def: "Colours" }],
+  moodboard: [{ id: "moodboard.heading", label: "Section heading", def: "Moodboard" }],
   outcome: [{ id: "outcome.heading", label: "Section heading", def: "The outcome" }],
   credits: [{ id: "credits.heading", label: "Section heading", def: "Credits" }],
 };

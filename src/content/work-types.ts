@@ -1,5 +1,5 @@
 import type { ImageRef } from "./types";
-import type { PresentationType, WebsitePresentation } from "./website-presentation";
+import type { WebsitePresentation } from "./website-presentation";
 
 /**
  * Typed content contract for the Work section (archive + project pages).
@@ -8,6 +8,104 @@ import type { PresentationType, WebsitePresentation } from "./website-presentati
  */
 
 export type WorkCategory = "brand" | "camp" | "dig" | "cont";
+
+/**
+ * The project page, built entirely from blocks: every part of the page, from the title to the credits, is a block that can be
+ * moved, resized, duplicated, hidden or deleted in the dashboard (src/lib/work-blocks.ts, drawn by src/components/work/CustomBlock.tsx).
+ * Sizes are choices from the site's own scale (12-column spans, frame shapes, widths, spacing), never pixel values.
+ * A project saved before blocks existed gets an equivalent page built from its older fields (src/lib/work-page.ts), so it looks the same.
+ */
+/** Frame shape, width:height. "auto" = the file's own shape (nothing cropped). */
+export type BlockRatio = "21:9" | "16:9" | "16:10" | "3:2" | "4:3" | "1:1" | "4:5" | "3:4" | "9:16" | "9:19" | "auto";
+/** One place in a row or gallery: a picture, a video, a paragraph, or empty columns. */
+export type PageCell = {
+  /** Missing = picture. */
+  kind?: "image" | "video" | "text" | "empty";
+  image?: ImageRef | null;
+  /** `src` missing = a labelled placeholder (over its cover picture, if any) until the video is uploaded. */
+  video?: { src?: string; width?: number; height?: number; poster?: string } | null;
+  /** A paragraph in place of a picture. {about}, {client}… are replaced by the project's details. */
+  text?: string;
+  /** Frame shape for this cell only. Missing = the block's shape. */
+  ratio?: BlockRatio;
+  /** Shows the picture inside a browser window or a phone. */
+  device?: "browser" | "phone";
+  /** The browser window's label, or a video placeholder's label. */
+  label?: string;
+  /** Which part of a cropped picture stays in the frame, e.g. "50% 30%". Missing = the centre. */
+  position?: string;
+  /** Pushed down (120px on desktop) for a staggered row. */
+  drop?: boolean;
+  /** A second item under this one, in the same columns. */
+  below?: PageCell;
+};
+export type BlockSpace = "none" | "s" | "m" | "l" | "xl";
+export type BlockBase = {
+  /** "b-" + 6 to 12 lower-case letters or digits. */
+  id: string;
+  /** Left off the page, kept in the dashboard. */
+  hidden?: boolean;
+  /** narrow = 8 of the 12 columns, centred · container = the page grid · wide = nearly edge to edge · full = edge to edge. Missing = container. */
+  width?: "narrow" | "container" | "wide" | "full";
+  /** Space above: none 0 · s 24 · m 40 · l 64 · xl 120 (phones: 0 · 24 · 40 · 40 · 64). Missing = xl. */
+  space?: BlockSpace;
+  /** A band of colour behind the block. Missing = the page's black. */
+  background?: "none" | "cream" | "red" | "yellow";
+  /** Phones and tablets (< 1024px). stack = one under the other (missing = this) · swipe = side by side, swiped · hide = left off. */
+  mobile?: "stack" | "swipe" | "hide";
+  /** "none" = no scroll animation. */
+  motion?: "auto" | "none";
+  heading?: string;
+  /** The heading takes the next section number (01 —, 02 —…). */
+  numbered?: boolean;
+  /** side = heading in the left columns, content in the wide column · above = heading over the content. */
+  headingPlace?: "side" | "above";
+  /** Space between a heading above and the content: s = 24px, m = 32px. Missing = m. */
+  headingGap?: "s" | "m";
+};
+/** The words a text block can hold; any of them may be empty. */
+export type TextParts = {
+  /** One big display line; its last word is set in the italic accent. */
+  display?: string;
+  /** Large light text (paragraphs separated by an empty line). */
+  lead?: string;
+  /** Body text (paragraphs separated by an empty line). */
+  body?: string;
+  /** A numbered list. */
+  items?: string[];
+  /** A small note under everything. */
+  note?: string;
+};
+export type PageBlock = BlockBase &
+  (
+    | { type: "title"; tag?: string; showNumber?: boolean; showDiscipline?: boolean; /** Missing = the project's summary. */ summary?: string; summaryPlace?: "beside" | "below" | "none" }
+    | { type: "facts"; items: { label: string; value: string; accent?: boolean }[]; /** Column span of each fact, e.g. "3-4-2-3". */ columns?: string }
+    | {
+        type: "row";
+        /** Column span of each cell, e.g. "8-4" (at most 12 in all). */
+        columns: string;
+        ratio: BlockRatio;
+        /** same = one height for the row (wider frames are cropped to it) · own = each frame keeps its shape. Missing = same. */
+        heights?: "same" | "own";
+        align?: "start" | "center" | "end";
+        /** Where a row narrower than 12 columns sits. */
+        justify?: "start" | "center" | "end";
+        gap?: "none" | "tight" | "normal";
+        autoplay?: boolean;
+        caption?: string;
+        cells: PageCell[];
+      }
+    | (TextParts & { type: "split"; cell?: PageCell | null; side?: "left" | "right"; /** Columns for the picture, 3–8. */ span?: number; ratio: BlockRatio; align?: "start" | "center" | "end" })
+    | (TextParts & { type: "text" })
+    | { type: "gallery"; items: PageCell[]; /** editorial = wide ones across or in pairs, upright ones in threes · "2" / "3" / "4" = that many to a row. */ arrange?: "editorial" | "2" | "3" | "4"; autoplay?: boolean; caption?: string }
+    | { type: "colours"; items: { name: string; hex: string }[] }
+    | { type: "credits"; items: { role: string; name: string | null }[]; columns?: 1 | 2 | 3 }
+    | { type: "brand"; panel?: boolean; swatches?: boolean; top?: string; /** Missing = the project name. */ title?: string; bottom?: string }
+    /** "Website — Viewport Machine": screenshots per section at desktop / tablet / mobile, played as one scroll sequence (src/content/website-presentation.ts). */
+    | (WebsitePresentation & { type: "website" })
+  );
+export type PageBlockType = PageBlock["type"];
+export type ProjectPage = { v: 2; blocks: PageBlock[] };
 
 export type WorkProject = {
   slug: string;
@@ -40,14 +138,24 @@ export type WorkProject = {
   hidden?: string[];
   /** Real pictures that replace the demo art, keyed by element id (e.g. "idea.image"). */
   images?: Record<string, ImageRef>;
-  /** The showcase film of campaign / content projects. Missing = placeholder. */
-  video?: { src: string } | null;
+  /** The showcase film of campaign / content projects, with its own size when known (an upright video is shown at its shape); `autoplay` = plays muted, on a loop, while on screen. Missing = placeholder. */
+  video?: { src: string; width?: number; height?: number; autoplay?: boolean } | null;
   /** Replacements for the page's fixed wording, by id (see `fixedTextsOf` in src/lib/work-layout.ts). */
   texts?: Record<string, string>;
-  /** How the page presents the work. Missing = "standard". */
-  presentation?: PresentationType;
-  /** Content of the "Website — Viewport Machine" presentation (see src/content/website-presentation.ts). */
-  website?: WebsitePresentation;
+  /** Picture frames: missing or "fixed" = the page's designed shapes (pictures are cropped to fit); "picture" = every frame takes its picture's own shape, so nothing is cropped. */
+  frames?: "fixed" | "picture";
+  /** Extra pictures for the "Picture gallery" block, in page order, each shown in its own shape. */
+  gallery?: ImageRef[];
+  /** Pictures for the "Moodboard" block (shown under a Moodboard heading), in page order, each in its own shape. Missing or empty = the block is left off the page. */
+  moodboard?: ImageRef[];
+  /** Extra videos for the "Film gallery" block, in page order, each with its own size when known. */
+  films?: { src?: string; poster?: string; width?: number; height?: number }[];
+  /** The film gallery's videos play muted, on a loop, while on screen. */
+  filmsAutoplay?: boolean;
+  /** Colours for the "Colours" block: a name and a hex each, in page order. Missing or empty = the block is left off the page. */
+  colours?: { name: string; hex: string }[];
+  /** The page as blocks. Missing = built from the older fields above (src/lib/work-page.ts), so older projects look the same. */
+  page?: ProjectPage;
 };
 
 export type WorkContent = {

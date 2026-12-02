@@ -3,17 +3,20 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { CollabPartner, CollaborationsContent } from "@/content/collab-types";
 import { WORDMARKS, Wordmark } from "@/components/home/collective/wordmarks";
-import { computeLayout, packRows, type Pt } from "./layout";
+import { computeLayout, fitScale, packRows, type LayoutMode, type Pt } from "./layout";
 import "./collaborations.css";
 
 /**
  * COLLABORATIONS — magnetic logos (approved prototype, now content-driven).
  *  · Readable partner logos sit around a small red square: above, below and beside it. The arrangement is CALCULATED from the visible entries, their real artwork bounds and the
- *    available width (layout.ts), so adding / hiding / resizing / reordering never needs code. More logos = a taller section; nothing is shrunk, overlapped, hidden or scrolled.
- *  · Pointer (desktop) / a finger dragging the square (phones): the square follows across the field, stays inside it and never covers a logo (collisions are resolved locally).
+ *    available width (layout.ts), so adding / hiding / resizing / reordering never needs code. More logos = a taller section; nothing is overlapped, hidden or scrolled.
+ *    Desktop (≥ 1024) is the approved composition; tablets keep it with every mark scaled by one factor; phones get the loosened, hand-placed version.
+ *  · Pointer, a finger on the field, or a finger dragging the square: the square follows across the field, stays inside it and never covers a logo (collisions are resolved locally).
+ *    Screens without hover (phones, tablets) also get an idle DRIFT: after a moment without input the square wanders slowly along a path that slides around the logos,
+ *    so the logos keep responding the way they do under a mouse. Any touch takes over at once.
  *    Only the nearest TWO logos respond — a distance-based pull (up to 32 px) and a slight tilt — and a short hairline connector fades in once the pull is meaningful.
  *  · Click / tap / Enter / Space on the square: the logos gather into a compact, non-overlapping cluster around it, hold, and return. Repeats never stack.
- * ONE requestAnimationFrame loop, frame-rate-independent damping, transforms only; it runs only while something moves and the section is on screen.
+ * ONE requestAnimationFrame loop, frame-rate-independent damping, transforms only; it runs only while something moves (or drifts) and the section is on screen.
  * Reduced motion: the static composition. The arrangement is stable during interaction: it only changes with the width, the content or an artwork finishing loading.
  */
 
@@ -109,7 +112,10 @@ function Mark({ p, w, h, failed, onFail, onMeasure }: { p: CollabPartner; w: num
 /** `anchorId`: the section's DOM id; `null` when a wrapper that does not move owns the #collaborations anchor (the pinned closing cover). */
 export function Collaborations({ content, anchorId = "collaborations" }: { content: CollaborationsContent; anchorId?: string | null }) {
   const phone = useMedia("(max-width: 767px)");
+  const tablet = useMedia("(min-width: 768px) and (max-width: 1023px)");
+  const noHover = useMedia("(hover: none)");
   const reduced = useMedia("(prefers-reduced-motion: reduce)");
+  const mode: LayoutMode = phone ? "phone" : tablet ? "tablet" : "desktop";
   const partners = useMemo(() => content.partners.filter((p) => p.visible), [content.partners]);
   const n = partners.length;
   const m = content.magnet;
@@ -136,11 +142,15 @@ export function Collaborations({ content, anchorId = "collaborations" }: { conte
     return () => ro.disconnect();
   }, [n]);
 
-  const sizes = useMemo(
-    () => partners.map((p) => sizeOf(aspectOf(p, measured, !!failed[p.id]), p.scale, phone, width || 1312)),
-    [partners, measured, failed, phone, width],
-  );
-  const layout = useMemo(() => (width > 0 && n > 0 ? computeLayout(sizes.map((s) => s.w), sizes.map((s) => s.h), width, phone) : null), [sizes, width, phone, n]);
+  const sizes = useMemo(() => {
+    const W = width || 1312;
+    const base = partners.map((p) => sizeOf(aspectOf(p, measured, !!failed[p.id]), p.scale, phone, W));
+    if (mode !== "tablet") return base;
+    // tablet: the desktop rows at one shared scale, so each row stays on one line
+    const s = fitScale(base.map((b) => b.w), W);
+    return s < 1 ? base.map((b) => ({ w: Math.round(b.w * s), h: Math.max(8, Math.round(b.h * s)) })) : base;
+  }, [partners, measured, failed, phone, mode, width]);
+  const layout = useMemo(() => (width > 0 && n > 0 ? computeLayout(sizes.map((s) => s.w), sizes.map((s) => s.h), width, mode) : null), [sizes, width, mode, n]);
   const ready = !!layout;
 
   useEffect(() => {
@@ -149,6 +159,7 @@ export function Collaborations({ content, anchorId = "collaborations" }: { conte
     if (!fieldEl || !magEl || !layout) return;
     if (reduced) return; // static composition: nothing is ever moved
     const L = layout;
+    const roams = phone || noHover; // no hover: the square drifts on its own when nobody is touching it
     const mag = L.mag / 2; // half the square
     const MAXPULL = phone ? 26 : 32, REACH = 240, CLEAR = 12, TAU_M = 0.07, TAU_L = 0.16;
     const [cx0, cy0] = L.magnet;
@@ -156,6 +167,7 @@ export function Collaborations({ content, anchorId = "collaborations" }: { conte
       tx: 0, ty: 0, mx: 0, my: 0,
       dx: new Float32Array(n), dy: new Float32Array(n), rot: new Float32Array(n),
       pair: [-1, -1] as [number, number], phase: "idle" as "idle" | "in" | "hold" | "out", t: 0, p: 0, drag: false, visible: false, raf: 0, last: 0, cluster: [] as Pt[], csc: 1,
+      hover: false, touching: -1, lastInput: -Infinity, roaming: false, pressing: false,
     };
     const rest = (i: number) => L.pos[i];
     const gapTo = (i: number, px: number, py: number) => boxGap(px, py, L.mag, L.mag, L.pos[i][0], L.pos[i][1], sizes[i].w, sizes[i].h);
@@ -163,13 +175,23 @@ export function Collaborations({ content, anchorId = "collaborations" }: { conte
     /** The square follows the pointer anywhere in the field but never covers a logo. Collisions are resolved locally: over a logo's (expanded) box, the square takes the nearest free
      *  spot on that box's edge (checked against all the others); the field's edge keeps it inside. If no free spot exists it stays where it is. */
     const pad = mag + (phone ? 10 : 16);
+    const edgeM = mag + 6;
+    const free = (x: number, y: number) => {
+      if (x < edgeM - 0.5 || x > L.width - edgeM + 0.5 || y < edgeM - 0.5 || y > L.height - edgeM + 0.5) return false;
+      for (let i = 0; i < n; i++) { const [cx, cy] = rest(i); if (Math.abs(x - cx) < sizes[i].w / 2 + pad - 0.5 && Math.abs(y - cy) < sizes[i].h / 2 + pad - 0.5) return false; }
+      return true;
+    };
+    /** From a free point towards (fx, fy) in 2 px steps, sliding along any logo in the way: the drift is one continuous path, never a jump across a logo. */
+    const slide = (px: number, py: number, fx: number, fy: number): Pt => {
+      const k = Math.max(1, Math.ceil(Math.hypot(fx - px, fy - py) / 2));
+      const sx = (fx - px) / k, sy = (fy - py) / k;
+      let x = px, y = py;
+      for (let i = 0; i < k; i++) {
+        if (free(x + sx, y + sy)) { x += sx; y += sy; } else if (free(x + sx, y)) x += sx; else if (free(x, y + sy)) y += sy;
+      }
+      return [x, y];
+    };
     const resolve = (fx: number, fy: number): Pt => {
-      const edgeM = mag + 6;
-      const free = (x: number, y: number) => {
-        if (x < edgeM - 0.5 || x > L.width - edgeM + 0.5 || y < edgeM - 0.5 || y > L.height - edgeM + 0.5) return false;
-        for (let i = 0; i < n; i++) { const [cx, cy] = rest(i); if (Math.abs(x - cx) < sizes[i].w / 2 + pad - 0.5 && Math.abs(y - cy) < sizes[i].h / 2 + pad - 0.5) return false; }
-        return true;
-      };
       const px = clamp(fx, edgeM, L.width - edgeM), py = clamp(fy, edgeM, L.height - edgeM);
       if (free(px, py)) return [px, py];
       let best: Pt | null = null, bd = Infinity;
@@ -221,9 +243,18 @@ export function Collaborations({ content, anchorId = "collaborations" }: { conte
       S.raf = 0;
       const dt = Math.min(0.05, (now - (S.last || now)) / 1000); S.last = now;
       const gathering = S.phase !== "idle";
-      // the square: prompt, frame-rate independent (home while gathering)
+      // idle drift (no hover): a slow Lissajous around the square's home, slid around the logos so it never passes through one
+      S.roaming = roams && !gathering && !S.hover && !S.drag && !S.pressing && S.touching < 0 && now - S.lastInput > 1400;
+      if (S.roaming) {
+        const t = now / 1000;
+        const fx = cx0 + L.roam.ax * Math.sin(t * 0.6) * (0.85 + 0.15 * Math.sin(t * 1.8));
+        const fy = cy0 + L.roam.ay * Math.sin(t * 1.35 + 0.6);
+        const [px, py] = slide(cx0 + S.tx, cy0 + S.ty, fx, fy);
+        S.tx = px - cx0; S.ty = py - cy0;
+      }
+      // the square: prompt, frame-rate independent (home while gathering; a touch softer while drifting)
       const tx = gathering ? 0 : S.tx, ty = gathering ? 0 : S.ty;
-      const km = smooth(dt, TAU_M);
+      const km = smooth(dt, S.roaming ? 0.12 : TAU_M);
       S.mx += (tx - S.mx) * km; S.my += (ty - S.my) * km;
       if (S.phase !== "idle") {
         S.t += dt;
@@ -244,7 +275,7 @@ export function Collaborations({ content, anchorId = "collaborations" }: { conte
         for (const c of others.slice(0, 2)) { const far = gaps[a] > gaps[b] ? a : b; if (gaps[c] + 8 < gaps[far]) { if (far === a) a = c; else b = c; } }
       }
       S.pair = [a, b];
-      let busy = gathering || S.drag || Math.hypot(tx - S.mx, ty - S.my) > 0.3;
+      let busy = gathering || S.drag || S.roaming || Math.hypot(tx - S.mx, ty - S.my) > 0.3;
       const kl = smooth(dt, TAU_L);
       // pull targets for the two responders; each is eased back if it would come within 5 px of a neighbour
       const tdx = new Float32Array(n), tdy = new Float32Array(n), trot = new Float32Array(n);
@@ -305,14 +336,30 @@ export function Collaborations({ content, anchorId = "collaborations" }: { conte
     };
     const kick = () => { if (!S.raf && S.visible) { S.last = 0; S.raf = requestAnimationFrame(frame); } };
 
-    // pointer inside the field (mouse): the square follows it across the whole field
+    // pointer inside the field (mouse), or a finger held on it: the square follows it across the whole field
     const onMove = (e: PointerEvent) => {
-      if (e.pointerType !== "mouse" || S.drag) return;
+      if (S.drag) return;
+      if (e.pointerType === "mouse") S.hover = true;
+      else if (S.touching !== e.pointerId) return;
+      S.lastInput = performance.now();
       const r = fieldEl.getBoundingClientRect();
       setTarget(e.clientX - r.left, e.clientY - r.top);
       kick();
     };
-    const onLeave = (e: PointerEvent) => { if (e.pointerType !== "mouse") return; S.tx = 0; S.ty = 0; kick(); };
+    const onLeave = (e: PointerEvent) => { if (e.pointerType !== "mouse") return; S.hover = false; S.lastInput = performance.now(); S.tx = 0; S.ty = 0; kick(); };
+    // a finger anywhere on the field (not on the square) pulls the square to it, as the mouse does; a scroll gesture cancels it
+    const onFieldDown = (e: PointerEvent) => {
+      if (e.pointerType === "mouse" || (e.target instanceof Element && e.target.closest(".cm-magnet"))) return;
+      S.touching = e.pointerId; S.lastInput = performance.now();
+      const r = fieldEl.getBoundingClientRect();
+      setTarget(e.clientX - r.left, e.clientY - r.top);
+      kick();
+    };
+    const onFieldUp = (e: PointerEvent) => {
+      if (S.touching !== e.pointerId) return;
+      S.touching = -1; S.lastInput = performance.now(); S.tx = 0; S.ty = 0; // released: settle back home, then drift again
+      kick();
+    };
     // drag from the square (touch / pen; a mouse can drag it too)
     let down: { id: number; x: number; y: number; moved: boolean; ox: number; oy: number } | null = null;
     let suppress = false;
@@ -321,6 +368,7 @@ export function Collaborations({ content, anchorId = "collaborations" }: { conte
       const r = fieldEl.getBoundingClientRect();
       // offset between the finger and the square's centre, so it does not jump under the finger
       down = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, ox: e.clientX - (r.left + cx0 + S.mx), oy: e.clientY - (r.top + cy0 + S.my) };
+      S.pressing = true; S.lastInput = performance.now();
       magEl.setPointerCapture(e.pointerId);
     };
     const onDragMove = (e: PointerEvent) => {
@@ -331,7 +379,7 @@ export function Collaborations({ content, anchorId = "collaborations" }: { conte
     const onUp = (e: PointerEvent) => {
       if (!down || e.pointerId !== down.id) return;
       suppress = down.moved; // a drag must not be taken for a tap
-      down = null; S.drag = false; delete magEl.dataset.drag;
+      down = null; S.drag = false; S.pressing = false; S.lastInput = performance.now(); delete magEl.dataset.drag;
       if (e.pointerType !== "mouse") { S.tx = 0; S.ty = 0; } // released: settle back home
       kick();
     };
@@ -347,6 +395,9 @@ export function Collaborations({ content, anchorId = "collaborations" }: { conte
     magEl.addEventListener("pointercancel", onUp);
     fieldEl.addEventListener("pointermove", onMove);
     fieldEl.addEventListener("pointerleave", onLeave);
+    fieldEl.addEventListener("pointerdown", onFieldDown);
+    fieldEl.addEventListener("pointerup", onFieldUp);
+    fieldEl.addEventListener("pointercancel", onFieldUp);
     const io = new IntersectionObserver(([e]) => { S.visible = e.isIntersecting; if (S.visible) kick(); else if (S.raf) { cancelAnimationFrame(S.raf); S.raf = 0; } }, { threshold: 0.05 });
     if (section.current) io.observe(section.current);
     return () => {
@@ -354,11 +405,12 @@ export function Collaborations({ content, anchorId = "collaborations" }: { conte
       io.disconnect();
       magEl.removeEventListener("click", gather); magEl.removeEventListener("pointerdown", onDown); magEl.removeEventListener("pointermove", onDragMove); magEl.removeEventListener("pointerup", onUp); magEl.removeEventListener("pointercancel", onUp);
       fieldEl.removeEventListener("pointermove", onMove); fieldEl.removeEventListener("pointerleave", onLeave);
+      fieldEl.removeEventListener("pointerdown", onFieldDown); fieldEl.removeEventListener("pointerup", onFieldUp); fieldEl.removeEventListener("pointercancel", onFieldUp);
       for (let i = 0; i < n; i++) { const el = itemEls[i]; if (el) el.style.transform = "translate(-50%, -50%)"; }
       lineEls.forEach((l) => l && (l.style.opacity = "0"));
       magEl.style.transform = "";
     };
-  }, [reduced, phone, n, layout, sizes]);
+  }, [reduced, phone, noHover, n, layout, sizes]);
 
   if (!content.visible || n === 0) return null;
 

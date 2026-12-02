@@ -83,7 +83,7 @@ function ShotMissing({ device, width }: { device: Device; width: number }) {
   );
 }
 
-export function WebsiteViewport({ website, projectName, editing = false, focus = null }: { website: WebsitePresentation; projectName: string; editing?: boolean; focus?: string | null }) {
+export function WebsiteViewport({ website, projectName, editing = false, still = false, focus = null }: { website: WebsitePresentation; projectName: string; editing?: boolean; /** The block's Motion is "Still": the static presentation for everyone. */ still?: boolean; focus?: string | null }) {
   const reduced = useReducedMotion();
   const settings = useMemo(() => resolveSettings(website.settings), [website.settings]);
   const plan = useMemo(() => planSequence(website, settings), [website, settings]);
@@ -91,7 +91,7 @@ export function WebsiteViewport({ website, projectName, editing = false, focus =
   const label = `${projectName} website — viewports`;
   // The machine is keyed by its sequence (it only changes when the data changes, e.g. while editing), so a new sequence starts from a clean state.
   const sig = plan.steps.map((s) => (s.kind === "device" ? `${s.sec}${s.device[0]}` : `${s.sec}c`)).join(".");
-  return editing || reduced || plan.steps.length === 1 ? (
+  return editing || still || reduced || plan.steps.length === 1 ? (
     <WebsiteStatic plan={plan.sections} settings={settings} label={label} focus={focus} editing={editing} />
   ) : (
     <WebsiteMachine key={sig} plan={plan.sections} steps={plan.steps} settings={settings} label={label} focus={focus} />

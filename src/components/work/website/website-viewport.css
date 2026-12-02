@@ -103,3 +103,5 @@
 /* A screenshot that failed to load: the frame keeps its size; this plate fills it. */
 .wsv-missing { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 8%; color: rgb(243 232 204 / 0.62); background: repeating-linear-gradient(-45deg, rgb(243 232 204 / 0.045) 0 10px, transparent 10px 20px), #121211; }
 .wsv-missing .t-meta { line-height: 1.6; }
+/* The website block's Visit button, above its presentation. */
+.wsv-visit { display: flex; justify-content: flex-end; margin-bottom: 20px; }

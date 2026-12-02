@@ -50,11 +50,6 @@ const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const mod = (a: number, n: number) => ((a % n) + n) % n;
 const two = (n: number) => String(n).padStart(2, "0");
 
-/** Share of the phone scroll travel used by the opening overview → first service entrance (prototype `world` only). */
-const M_INTRO = 0.1;
-/** …and the share at which the last service is reached, leaving the rest of the phone track as its hold before the section is released. */
-const M_END = 0.92;
-
 export function OrbitServices({ content, services, variant, id = "services-orbit", world }: { content: LensContent; services: ServiceTaxonomyItem[]; variant: OrbitVariant; id?: string; world?: WorldConfig }) {
   const uid = useId();
   const byId = new Map(content.items.map((c) => [c.serviceId, c]));
@@ -182,13 +177,16 @@ export function OrbitServices({ content, services, variant, id = "services-orbit
   // ── A: scroll → orbit ──
   const extraPx = () => Math.max(1, (trackRef.current?.offsetHeight ?? 0) - (stageRef.current?.offsetHeight ?? 0));
   const hh = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--header-h")) || 92;
+  // The phone / tablet lens runs on this SAME loop and timeline (the opening, the holds, the names lifting into the title, the camera through the
+  // world, the smoothing) over a track as long as the desktop one, so it moves exactly as on desktop; only its layout differs.
   useEffect(() => {
-    if (!scrollLinked) return;
-    const track = trackRef.current;
-    if (!track) return;
+    if (!scrollLinked && !mobScroll) return;
+    const track = mobScroll ? mTrackRef.current : trackRef.current;
+    const pin = mobScroll ? mPinRef.current : stageRef.current;
+    if (!track || !pin) return;
     let raf = 0, last = 0;
     const total = timelineAt(0, N, TL).total;
-    const qOf = () => clamp((hh() - track.getBoundingClientRect().top) / extraPx(), 0, 1) * total;
+    const qOf = () => clamp((hh() - track.getBoundingClientRect().top) / Math.max(1, track.offsetHeight - pin.offsetHeight), 0, 1) * total;
     const show = (q: number) => { const t = timelineAt(q, N, TL); apply(t.kf); setLift(t.lift); if (W) setSeg(cameraAt(q, N, WORLD_TL)); };
     const tick = (now: number) => {
       raf = 0;
@@ -212,35 +210,19 @@ export function OrbitServices({ content, services, variant, id = "services-orbit
     window.addEventListener("resize", kick);
     return () => { window.removeEventListener("scroll", kick); window.removeEventListener("resize", kick); cancelAnimationFrame(raf); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scrollLinked, N]);
+  }, [scrollLinked, mobScroll, N]);
 
-  // ── phone / tablet: pinned section, scroll → lens (continuous, like a finger drag) ──
+  // ── phone / tablet: pinned section (the scroll drives the lens through the timeline loop above); here only the pinned height is measured ──
   useEffect(() => {
     if (!mobScroll) return;
-    const track = mTrackRef.current, pin = mPinRef.current;
-    if (!track || !pin) return;
-    let raf = 0;
+    const pin = mPinRef.current;
+    if (!pin) return;
     const measure = () => setPinH(pin.clientHeight);
-    const paint = () => {
-      raf = 0;
-      const ex = Math.max(1, track.offsetHeight - pin.offsetHeight);
-      const p = clamp((hh() - track.getBoundingClientRect().top) / ex, 0, 1);
-      cancelAnimationFrame(anim.current);
-      if (W) {
-        setIntroP(clamp(p / M_INTRO, 0, 1));
-        apply(clamp((p - M_INTRO) / (M_END - M_INTRO), 0, 1) * (N - 1));
-      } else apply(p * (N - 1));
-    };
-    const kick = () => { if (!raf) raf = requestAnimationFrame(paint); };
-    const onResize = () => { measure(); kick(); };
     measure();
-    paint();
-    window.addEventListener("scroll", kick, { passive: true });
-    window.addEventListener("resize", onResize);
-    const ro = new ResizeObserver(onResize);
+    window.addEventListener("resize", measure);
+    const ro = new ResizeObserver(measure);
     ro.observe(pin);
-    return () => { window.removeEventListener("scroll", kick); window.removeEventListener("resize", onResize); ro.disconnect(); cancelAnimationFrame(raf); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => { window.removeEventListener("resize", measure); ro.disconnect(); };
   }, [mobScroll, N]);
 
   // ── world prototype: first choice where nothing is scroll-linked (interactive variant, reduced motion) ──
@@ -266,7 +248,7 @@ export function OrbitServices({ content, services, variant, id = "services-orbit
     j = clamp(j, 0, N - 1);
     if (mobScroll && mTrackRef.current && mPinRef.current) {
       const ex = Math.max(1, mTrackRef.current.offsetHeight - mPinRef.current.offsetHeight);
-      window.scrollTo({ top: window.scrollY + mTrackRef.current.getBoundingClientRect().top - hh() + (W ? M_INTRO + (j / (N - 1)) * (M_END - M_INTRO) : j / (N - 1)) * ex, behavior: "smooth" });
+      window.scrollTo({ top: window.scrollY + mTrackRef.current.getBoundingClientRect().top - hh() + (holdCenter(j, N, TL) / timelineAt(0, N, TL).total) * ex, behavior: "smooth" });
       return;
     }
     if (W && !scrollLinked && !mobScroll) pick();
@@ -396,13 +378,13 @@ export function OrbitServices({ content, services, variant, id = "services-orbit
   let pose = world ? overviewPose(world) : null;
   let idle = false;
   if (world) {
-    if (scrollLinked) { pose = poseAt(world, rest, seg.from, seg.to, seg.p); idle = pose.idle; }
-    else if (mobScroll) { pose = introP < 1 ? poseAt(world, rest, -1, 0, introP) : poseFromKf(world, rest, kf); idle = introP <= 0; }
+    if (scrollLinked || mobScroll) { pose = poseAt(world, rest, seg.from, seg.to, seg.p); idle = pose.idle; }
     else if (!picked) idle = true;
     else if (reduced) pose = poseAt(world, rest, sel, sel, 1);
     else pose = introP < 1 ? poseAt(world, rest, -1, 0, introP) : poseFromKf(world, rest, kf);
   }
-  const urgent = [scrollLinked ? seg.from : sel, scrollLinked ? seg.to : sel + 1, sel - 1].filter((i) => i >= 0 && i < N);
+  const tl = scrollLinked || mobScroll;
+  const urgent = [tl ? seg.from : sel, tl ? seg.to : sel + 1, sel - 1].filter((i) => i >= 0 && i < N);
   const dial = (
     <LensDial
       items={items}
@@ -435,12 +417,12 @@ export function OrbitServices({ content, services, variant, id = "services-orbit
     const [x1, y1] = pt(-LH), [x2, y2] = pt(LH);
     return Math.abs(kappa) < 1e-4 ? `M${x1.toFixed(2)} ${y1.toFixed(2)} L${x2.toFixed(2)} ${y2.toFixed(2)}` : `M${x1.toFixed(2)} ${y1.toFixed(2)} A${(1 / Math.abs(kappa)).toFixed(2)} ${(1 / Math.abs(kappa)).toFixed(2)} 0 0 ${kappa > 0 ? 1 : 0} ${x2.toFixed(2)} ${y2.toFixed(2)}`;
   };
-  const makePoses = (fsK: number, useLift: boolean) => items.map((v, i) => {
+  const makePoses = (fsK: number, useLift: boolean, actFs = FS_ACT) => items.map((v, i) => {
     const th = ((((i - kf) * S) % 360) + 540) % 360 - 180; // (-180, 180], 0 = 12 o'clock
-    const L = useLift ? clamp(lift[i] ?? 0, 0, 1) : 0; // phone / tablet: names stay on the ring (never lifted)
+    const L = useLift ? clamp(lift[i] ?? 0, 0, 1) : 0; // 0 on the ring, 1 lifted into the straight title
     const w0 = widths[i] ?? v.name.length * FS * 0.52;
     const fsI = FS * fsK * Math.min(1, fitLen / (w0 * fsK));
-    const fs = lerp(fsI, FS_ACT, L);
+    const fs = lerp(fsI, actFs, L);
     const wght = Math.round(400 + 300 * L); // genuine Figtree weights: 400 on the ring → 700 when lifted
     const wT = L > 0 ? 1 : ease3(clamp((Math.cos(rad(th)) + 0.14) / 0.28, 0, 1));
     const sn = Math.sin(rad(th)), cs = Math.cos(rad(th));
@@ -460,7 +442,7 @@ export function OrbitServices({ content, services, variant, id = "services-orbit
     const room = mobScroll && pinH ? pinH - 330 : Infinity; // pinned: height left by the heading, count and description
     const mS = clamp(Math.min((box.w || 390) / AW, room / AH), 0.3, 1); // ring layout scale (same geometry as the desktop lens)
     const mFsK = clamp(11.5 / (FS * mS), 1, 1.3); // keep the curved names legible on small screens
-    const mPoses = makePoses(mFsK, false);
+    const mPoses = makePoses(mFsK, mobScroll, FS_ACT * mFsK); // the lifted title keeps desktop's size relative to the ring names (28.5 : 19)
     const inner = (
       <>
         {head}
@@ -515,7 +497,7 @@ export function OrbitServices({ content, services, variant, id = "services-orbit
       <section ref={rootRef} data-world-idle={idle ? "1" : undefined} id={id} aria-label="Services" className="orb-root orb-m" data-variant="M" data-pin={mobScroll ? "1" : undefined} data-mobile-design="pending-approval">
         <p ref={live} className="lens-sr" aria-live="polite" />
         {mobScroll ? (
-          <div ref={mTrackRef} className="orb-mtrack">
+          <div ref={mTrackRef} className="orb-mtrack" data-long={W ? "1" : undefined}>
             <div ref={mPinRef} className="orb-mpin">{inner}</div>
           </div>
         ) : inner}

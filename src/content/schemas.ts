@@ -10,7 +10,7 @@ import type {
   SiteContent,
   StatementContent,
 } from "./types";
-import type { WorkContent, WorkProject } from "./work-types";
+import type { PageBlock, PageCell, ProjectPage, WorkContent, WorkProject } from "./work-types";
 import type { ContactContent, FooterContent } from "./closing-types";
 import { MAGNET_SCALE, PARTNER_SCALE, type CollaborationsContent } from "./collab-types";
 import { WORLD_ZOOM } from "./lens-world-defaults";
@@ -201,7 +201,30 @@ type _WorkIntro = Omit<WorkContent, "projects">;
 const _workIntroCheck: z.ZodType<_WorkIntro> = workIntroSchema;
 void _workIntroCheck;
 
-/** "Website — Viewport Machine" (src/content/website-presentation.ts). Every field is optional so older projects keep validating. */
+/** The project page as blocks (see PageBlock in work-types.ts). Every size is a choice from a fixed list; spans add up to 12 at most. */
+const blockRatio = z.enum(["21:9", "16:9", "16:10", "3:2", "4:3", "1:1", "4:5", "3:4", "9:16", "9:19", "auto"]);
+const spans = z
+  .string()
+  .regex(/^\d{1,2}(-\d{1,2}){0,5}$/, "Use column spans like 8-4")
+  .refine((v) => {
+    const s = v.split("-").map(Number);
+    return s.every((n) => n >= 1 && n <= 12) && s.reduce((a, b) => a + b, 0) <= 12;
+  }, "The columns must add up to 12 or less");
+const cellSchema: z.ZodType<PageCell> = z.lazy(() =>
+  z.object({
+    kind: z.enum(["image", "video", "text", "empty"]).optional(),
+    image: imageRefSchema.nullable().optional(),
+    video: z.object({ src: mediaUrl.optional(), width: z.number().int().positive().optional(), height: z.number().int().positive().optional(), poster: mediaUrl.optional() }).nullable().optional(),
+    text: text.max(4000).optional(),
+    ratio: blockRatio.optional(),
+    device: z.enum(["browser", "phone"]).optional(),
+    label: text.max(600).optional(),
+    position: objectPosition.optional(),
+    drop: z.boolean().optional(),
+    below: cellSchema.optional(),
+  }),
+);
+/** "Website — Viewport Machine" (src/content/website-presentation.ts). Used by the "website" page block. */
 const percent = z.number().min(0, "Between 0 and 100").max(100, "Between 0 and 100");
 const websiteShotSchema = z.object({
   src: mediaUrl,
@@ -213,7 +236,7 @@ const websiteShotSchema = z.object({
   y: percent.optional(),
 });
 const intIn = (what: string, [lo, hi]: readonly [number, number]) => z.number({ error: `${what}: enter a number` }).int(`${what}: whole numbers only`).min(lo, `${what}: at least ${lo}`).max(hi, `${what}: at most ${hi}`);
-export const websitePresentationSchema: z.ZodType<WebsitePresentation> = z.object({
+const websiteFields = {
   url: z
     .string()
     .trim()
@@ -247,6 +270,60 @@ export const websitePresentationSchema: z.ZodType<WebsitePresentation> = z.objec
       }),
     })
     .optional(),
+};
+export const websitePresentationSchema: z.ZodType<WebsitePresentation> = z.object(websiteFields);
+
+const blockBase = {
+  id: z.string().regex(/^b-[a-z0-9]{6,12}$/, "Unknown block"),
+  hidden: z.boolean().optional(),
+  width: z.enum(["narrow", "container", "wide", "full"]).optional(),
+  space: z.enum(["none", "s", "m", "l", "xl"]).optional(),
+  background: z.enum(["none", "cream", "red", "yellow"]).optional(),
+  mobile: z.enum(["stack", "swipe", "hide"]).optional(),
+  motion: z.enum(["auto", "none"]).optional(),
+  heading: text.max(600).optional(),
+  numbered: z.boolean().optional(),
+  headingPlace: z.enum(["side", "above"]).optional(),
+  headingGap: z.enum(["s", "m"]).optional(),
+};
+const textParts = {
+  display: text.max(4000).optional(),
+  lead: text.max(20000).optional(),
+  body: text.max(20000).optional(),
+  items: z.array(text.max(2000)).max(200).optional(),
+  note: text.max(600).optional(),
+};
+const flow = z.enum(["start", "center", "end"]).optional();
+export const pageBlockSchema: z.ZodType<PageBlock> = z.discriminatedUnion("type", [
+  z.object({ ...blockBase, type: z.literal("title"), tag: text.max(600).optional(), showNumber: z.boolean().optional(), showDiscipline: z.boolean().optional(), summary: text.max(4000).optional(), summaryPlace: z.enum(["beside", "below", "none"]).optional() }),
+  z.object({ ...blockBase, type: z.literal("facts"), items: z.array(z.object({ label: text.max(60), value: text.max(600), accent: z.boolean().optional() })).max(12), columns: z.string().regex(/^(1[0-2]|[1-9])(-(1[0-2]|[1-9])){0,11}$/, "Use spans like 3-4-2-3").optional() }),
+  z.object({
+    ...blockBase,
+    type: z.literal("row"),
+    columns: spans,
+    ratio: blockRatio,
+    heights: z.enum(["same", "own"]).optional(),
+    align: flow,
+    justify: flow,
+    gap: z.enum(["none", "tight", "normal"]).optional(),
+    autoplay: z.boolean().optional(),
+    caption: text.max(600).optional(),
+    cells: z.array(cellSchema).max(12),
+  }),
+  z.object({ ...blockBase, ...textParts, type: z.literal("split"), cell: cellSchema.nullable().optional(), side: z.enum(["left", "right"]).optional(), span: z.number().int().min(3).max(8).optional(), ratio: blockRatio, align: flow }),
+  z.object({ ...blockBase, ...textParts, type: z.literal("text") }),
+  z.object({ ...blockBase, type: z.literal("gallery"), items: z.array(cellSchema).max(80), arrange: z.enum(["editorial", "2", "3", "4"]).optional(), autoplay: z.boolean().optional(), caption: text.max(600).optional() }),
+  z.object({ ...blockBase, type: z.literal("colours"), items: z.array(z.object({ name: text.max(40), hex: color })).max(12) }),
+  z.object({ ...blockBase, type: z.literal("credits"), items: z.array(z.object({ role: required("Role").max(600), name: text.max(600).nullable() })).max(200), columns: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional() }),
+  z.object({ ...blockBase, type: z.literal("brand"), panel: z.boolean().optional(), swatches: z.boolean().optional(), top: text.max(600).optional(), title: text.max(600).optional(), bottom: text.max(600).optional() }),
+  z.object({ ...blockBase, ...websiteFields, type: z.literal("website") }),
+]);
+export const projectPageSchema: z.ZodType<ProjectPage> = z.object({
+  v: z.literal(2),
+  blocks: z
+    .array(pageBlockSchema)
+    .max(80, "A page can hold up to 80 blocks")
+    .refine((b) => new Set(b.map((x) => x.id)).size === b.length, "Two blocks share an id"),
 });
 
 /** Everything of a WorkProject except the columns the database keeps itself (slug, name, category, number). */
@@ -265,19 +342,38 @@ export const projectBodySchema = z.object({
   credits: z.array(z.object({ role: required("Role"), name: text.nullable() })),
   copyStatus: z.enum(["placeholder", "approved"]),
   /** Which page blocks are shown, and in what order. Missing = the original page. */
-  layout: z.array(z.object({ id: z.enum(["meta", "hero", "brief", "idea", "execution", "showcase", "strip", "outcome", "credits"]), show: z.boolean() })).max(20).optional(),
+  layout: z.array(z.object({ id: z.enum(["meta", "hero", "brief", "idea", "execution", "showcase", "films", "colours", "strip", "gallery", "moodboard", "outcome", "credits"]), show: z.boolean() })).max(20).optional(),
   /** Single images / paragraphs deleted from the page, by element id. */
   hidden: z.array(z.string().regex(/^[a-z]+\.[a-z0-9]+$/)).max(60).optional(),
   /** Replacement pictures for the demo art, by element id. */
   images: z.record(z.string().regex(/^[a-z]+\.[a-z0-9]+$/), imageRefSchema).optional(),
   /** The film shown in the showcase of campaign and content projects (uploaded in the dashboard). Missing = the labelled placeholder. */
-  video: z.object({ src: mediaUrl }).nullable().optional(),
+  video: z.object({ src: mediaUrl, width: z.number().int().positive().optional(), height: z.number().int().positive().optional(), autoplay: z.boolean().optional() }).nullable().optional(),
   /** Editor-written replacements for the page's fixed wording (captions, headings, labels), by id. Missing = the built-in wording. */
   texts: z.record(z.string().regex(/^[a-z]+\.[a-zA-Z0-9]+$/), z.string().max(600)).optional(),
-  /** How the page presents the work. Missing = "standard" (the original page). */
-  presentation: z.enum(["standard", "website-viewport"]).optional(),
-  /** Content of the "Website — Viewport Machine" presentation. Kept when switching back to standard, so nothing is lost. */
-  website: websitePresentationSchema.optional(),
+  /** Picture frames: missing or "fixed" = the designed shapes (pictures are cropped to fit); "picture" = each frame takes its picture's own shape. */
+  frames: z.enum(["fixed", "picture"]).optional(),
+  /** Extra pictures for the "Picture gallery" block, in page order. */
+  gallery: z.array(imageRefSchema).max(60).optional(),
+  /** Pictures for the "Moodboard" block, in page order. */
+  moodboard: z.array(imageRefSchema).max(30).optional(),
+  /**
+   * Extra videos for the "Film gallery" block, in page order, each with its own size when known; `filmsAutoplay` makes them play muted, on a loop, while on screen.
+   * `poster` is an optional cover picture: shown before the video plays, or, while the video (`src`) is still missing, in its place with a play mark.
+   */
+  films: z
+    .array(
+      z
+        .object({ src: mediaUrl.optional(), poster: mediaUrl.optional(), width: z.number().int().positive().optional(), height: z.number().int().positive().optional() })
+        .refine((f) => !!f.src || !!f.poster, "Add a video or a cover picture"),
+    )
+    .max(30)
+    .optional(),
+  filmsAutoplay: z.boolean().optional(),
+  /** Colours for the "Colours" block (name + hex), in page order. */
+  colours: z.array(z.object({ name: text.max(40), hex: color })).max(8).optional(),
+  /** The page as blocks. Missing = built from the fields above, so older projects look the same. */
+  page: projectPageSchema.optional(),
 });
 export type ProjectBody = z.infer<typeof projectBodySchema>;
 
