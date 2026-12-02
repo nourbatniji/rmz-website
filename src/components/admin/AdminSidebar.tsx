@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { logout } from "@/lib/admin/auth-actions";
-import { PAGE_ORDER, SECTION_META, type SectionKey } from "@/lib/admin/section-meta";
+import { EDITOR_ORDER, SECTION_META, type SectionKey } from "@/lib/admin/section-meta";
 
 export type SectionDot = { key: SectionKey; tone: "ok" | "warn" | "bad" | "neutral" };
 
@@ -33,7 +33,7 @@ export function AdminSidebar({ email, sections, unread }: { email: string; secti
   const open = openFor === pathname;
   const toneOf = new Map(sections.map((s) => [s.key, s.tone]));
   const onWebsite = pathname.startsWith("/admin/website") || pathname.startsWith("/admin/homepage");
-  const order: SectionKey[] = ["site", ...PAGE_ORDER];
+  const order: SectionKey[] = EDITOR_ORDER;
 
   const links = (
     <ul className="grid gap-0.5">

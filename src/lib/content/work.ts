@@ -2,7 +2,8 @@ import "server-only";
 import { cache } from "react";
 import { devWorkContent } from "@/content/dev/work";
 import { toWorkProject } from "@/content/schemas";
-import type { WorkContent, WorkProject } from "@/content/work-types";
+import type { AllWorkContent, WorkContent, WorkProject } from "@/content/work-types";
+import { selectWork } from "@/lib/work-selection";
 import { defaultSection, sectionSchemas } from "./sections";
 import { readProjects, readSections } from "./store";
 
@@ -31,6 +32,27 @@ const load = cache(async (draft: boolean): Promise<WorkContent> => {
 
 export function getWorkContent(opts?: { draft?: boolean }): Promise<WorkContent> {
   return load(!!opts?.draft);
+}
+
+/**
+ * Homepage Selected work: the projects chosen in the dashboard (Website → Selected work), in that order, numbered 01, 02…
+ * The choice is read from the draft when `draft` (admin preview) and from the published content otherwise, but it is always
+ * resolved against the PUBLISHED projects, so the preview shows exactly what publishing would show. See src/lib/work-selection.ts.
+ */
+export async function getSelectedWork(opts?: { draft?: boolean }): Promise<WorkProject[]> {
+  const [{ selection }, { projects }] = await Promise.all([getWorkContent(opts), getWorkContent()]);
+  return selectWork(projects, selection);
+}
+
+const loadAllWork = cache(async (draft: boolean): Promise<AllWorkContent> => {
+  const sections = await readSections(draft);
+  const parsed = sectionSchemas.allWork.safeParse(sections.allWork);
+  return (parsed.success ? parsed.data : defaultSection("allWork")) as AllWorkContent;
+});
+
+/** The All Work page's own words (heading, optional introduction); the draft when `draft` (admin preview). */
+export function getAllWorkContent(opts?: { draft?: boolean }): Promise<AllWorkContent> {
+  return loadAllWork(!!opts?.draft);
 }
 
 export const getWorkProject = cache(

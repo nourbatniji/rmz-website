@@ -19,7 +19,10 @@ import "./work.css";
  * Reduced motion / no JS: static stage, controls step it directly. See docs/work-section.md.
  */
 
-export type ArchiveProject = Pick<WorkProject, "slug" | "number" | "name" | "category" | "discipline" | "year" | "client" | "services" | "palette" | "image">;
+export type ArchiveProject = Pick<WorkProject, "slug" | "number" | "name" | "category" | "discipline" | "year" | "client" | "services" | "palette" | "image" | "coverFocus">;
+
+/** CSS object-position for a cover's focal point (missing = the centre, as before). */
+const focusOf = (f: ArchiveProject["coverFocus"]) => (f ? `${Math.round(f.x * 1000) / 10}% ${Math.round(f.y * 1000) / 10}%` : undefined);
 
 type Props = {
   label: string;
@@ -285,7 +288,12 @@ export function WorkArchive({ label, headingLead, headingEmphasis, intro, catego
                     {headingLead} <span className="t-italic wk-y" style={{ fontSize: "1.05em" }}>{headingEmphasis}</span>
                   </h2>
                 </div>
-                <p className="t-body wk-nl wk-intro">{intro}</p>
+                <div className="wk-side">
+                  <p className="t-body wk-nl wk-intro">{intro}</p>
+                  <Link href="/work" className="t-meta wk-all">
+                    View all work <span aria-hidden="true">↗</span>
+                  </Link>
+                </div>
               </div>
               <div role="group" aria-label="Filter by category" className="wk-chips">
                 {categories.map((c) => (
@@ -355,7 +363,7 @@ export function WorkArchive({ label, headingLead, headingEmphasis, intro, catego
                       {p.image ? (
                         <div className="bimg wk-ph real">
                           {/* eslint-disable-next-line @next/next/no-img-element -- fixed-ratio card frame */}
-                          <img src={p.image.src} alt="" loading="lazy" decoding="async" />
+                          <img src={p.image.src} alt="" loading="lazy" decoding="async" style={{ objectPosition: focusOf(p.coverFocus) }} />
                         </div>
                       ) : (
                         <div className="bimg wk-ph flat" />

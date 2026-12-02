@@ -1,5 +1,5 @@
 /** Client-safe metadata about the editable homepage sections (no server imports). */
-export const SECTION_KEYS = ["site", "hero", "corridor", "statement", "featured", "services", "lens", "minds", "workIntro", "collaborations", "contact", "footer"] as const;
+export const SECTION_KEYS = ["site", "hero", "corridor", "statement", "featured", "services", "lens", "minds", "workIntro", "collaborations", "contact", "footer", "allWork"] as const;
 export type SectionKey = (typeof SECTION_KEYS)[number];
 
 export function isSectionKey(v: string): v is SectionKey {
@@ -12,7 +12,10 @@ export type SectionMeta = {
   about: string;
   /** Anchor the live preview scrolls to. */
   anchor: string;
-  group: "page" | "site";
+  /** page = a homepage section · site = shared by every page · other = another page of the site. */
+  group: "page" | "site" | "other";
+  /** The draft preview of a section that is not on the homepage (default: the homepage preview). */
+  preview?: string;
 };
 
 export const SECTION_META: Record<SectionKey, SectionMeta> = {
@@ -27,8 +30,15 @@ export const SECTION_META: Record<SectionKey, SectionMeta> = {
   collaborations: { label: "Collaborations", about: "The partner logos around the red RMZ square: add, hide, resize and reorder logos, and set the square's artwork.", anchor: "collaborations", group: "page" },
   contact: { label: "Contact form", about: "The words around the contact form: heading, field labels and hints, the button and the email address next to it.", anchor: "contact", group: "page" },
   footer: { label: "Footer", about: "The closing footer: headline, big contact link, email, studio text, link lists, social links and small print.", anchor: "footer", group: "page" },
-  workIntro: { label: "Work archive intro", about: "The heading, intro text and filters above the grid of projects.", anchor: "work", group: "page" },
+  workIntro: { label: "Selected work", about: "The homepage's Selected work: which published projects it shows and in what order, plus its heading, intro text and filters.", anchor: "work", group: "page" },
+  allWork: { label: "All Work page", about: "The page at /work that lists every published project: its heading and an optional introduction. The cards come from Projects.", anchor: "top", group: "other", preview: "/admin/preview/work" },
 };
 
 /** Sidebar order for the "Homepage" group (page order). */
 export const PAGE_ORDER: SectionKey[] = ["hero", "corridor", "statement", "featured", "services", "lens", "minds", "workIntro", "collaborations", "contact", "footer"];
+
+/** Pages other than the homepage, after the homepage sections. */
+export const OTHER_PAGES: SectionKey[] = ["allWork"];
+
+/** Every editable section in dashboard order: the shared header, the homepage top to bottom, then the other pages. */
+export const EDITOR_ORDER: SectionKey[] = ["site", ...PAGE_ORDER, ...OTHER_PAGES];

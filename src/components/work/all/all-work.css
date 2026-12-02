@@ -1,0 +1,71 @@
+/* All Work (/work) — approved proposal "C — Natural Rows". Prefix aw-. Breakpoints: one column below 768px; equal-height rows from 768px. */
+.aw { position: relative; min-height: 60svh; padding: calc(var(--header-h) + 28px) var(--gutter) 120px; background: var(--color-ink); color: var(--color-cream); }
+.aw a { color: inherit; text-decoration: none; }
+
+.aw-h1 { margin: 0; font-size: 56px; line-height: 52px; }
+.aw-h1 .t-italic { letter-spacing: -0.04em; }
+.aw-total { position: relative; top: 6px; margin-left: 10px; vertical-align: top; font-family: var(--font-sans); font-style: normal; font-size: 14px; line-height: 1; font-weight: 600; letter-spacing: 0.08em; color: rgb(243 232 204 / 0.6); }
+.aw-intro { max-width: 34rem; margin: 16px 0 0; font-size: 16px; color: rgb(243 232 204 / 0.72); }
+
+/* Filters: rounded pills (the footer's Back to top shape) */
+.aw-filters { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
+.aw-pill { flex: none; display: inline-flex; align-items: center; gap: 8px; box-sizing: border-box; height: 44px; padding: 0 20px; border: 1px solid rgb(243 232 204 / 0.3); border-radius: 999px; background: transparent; color: var(--color-cream); font: 500 14px/1 var(--font-sans); white-space: nowrap; cursor: pointer; transition: border-color 0.2s, background-color 0.2s, color 0.2s; }
+.aw-pill:hover { border-color: var(--color-cream); }
+.aw-pill.is-on { border-color: var(--color-cream); background: var(--color-cream); color: var(--color-ink); }
+.aw-count { font-size: 12px; color: rgb(243 232 204 / 0.55); }
+.aw-pill.is-on .aw-count { color: rgb(15 15 14 / 0.6); }
+
+/* The grid: every card grows in proportion to its cover's width:height (--r), so all covers in a row share one height (--aw-h is the target). */
+.aw-grid { --aw-h: clamp(150px, 15.5vw, 300px); --aw-gap: 16px; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 40px var(--aw-gap); margin: 44px 0 0; padding: 0; list-style: none; }
+/* Keeps the last row at the target height instead of stretching it (takes no room of its own). */
+.aw-grid::after { content: ""; flex: 999999 1 0px; margin-left: calc(var(--aw-gap) * -1); }
+.aw-item { flex: var(--r) 1 calc(var(--aw-h) * var(--r)); min-width: 0; }
+
+.aw-card { display: block; }
+.aw-card:focus-visible { outline-offset: 6px; }
+.aw-cover { position: relative; display: block; overflow: hidden; aspect-ratio: var(--ar); background: rgb(243 232 204 / 0.06); }
+.aw-cover.is-empty { box-shadow: inset 0 0 0 1px rgb(243 232 204 / 0.14); }
+.aw-cover img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; transition: transform 0.6s var(--ease-out-soft); }
+
+.aw-name { display: block; margin-top: 12px; font-size: 17px; line-height: 22px; font-weight: 600; letter-spacing: -0.005em; overflow-wrap: anywhere; }
+/* Category and "View project ↗" share one place: the swap never moves anything, and the category stays in the accessibility tree (opacity only). */
+.aw-meta { display: grid; justify-items: start; margin-top: 2px; font-family: var(--font-serif); font-style: italic; font-weight: 700; font-size: 15px; line-height: 20px; }
+.aw-meta > * { grid-area: 1 / 1; transition: opacity 0.25s; }
+.aw-cat { color: rgb(243 232 204 / 0.62); }
+.aw-go { display: inline-flex; align-items: center; gap: 6px; opacity: 0; color: var(--color-cream); box-shadow: inset 0 -1px 0 var(--color-red); }
+.aw-go svg { flex: none; }
+
+.aw-card:focus-visible .aw-cover img { transform: scale(1.03); }
+.aw-card:focus-visible .aw-cat { opacity: 0; }
+.aw-card:focus-visible .aw-go { opacity: 1; }
+@media (hover: hover) {
+  .aw-card:hover .aw-cover img { transform: scale(1.03); }
+  .aw-card:hover .aw-cat { opacity: 0; }
+  .aw-card:hover .aw-go { opacity: 1; }
+}
+
+.aw-empty { margin-top: 48px; padding: 72px 28px; border: 1px solid rgb(243 232 204 / 0.25); text-align: center; }
+.aw-empty .aw-intro { margin: 16px auto 0; }
+.aw-empty-t { margin: 0; font-size: clamp(32px, 4vw, 56px); }
+.aw-empty .aw-pill { margin-top: 28px; }
+
+/* Phones: one column; very tall covers are cropped to 4:5 around their focal point; the pills scroll sideways in one line. */
+@media (max-width: 767px) {
+  .aw { padding: calc(var(--header-h) + 4px) var(--gutter) 72px; }
+  .aw-h1 { font-size: 40px; line-height: 38px; }
+  .aw-total { top: 4px; margin-left: 8px; font-size: 12px; }
+  .aw-intro { font-size: 15px; }
+  .aw-filters { flex-wrap: nowrap; overflow-x: auto; margin: 20px calc(var(--gutter) * -1) 0 0; padding-right: var(--gutter); scrollbar-width: none; }
+  .aw-filters::-webkit-scrollbar { display: none; }
+  .aw-grid { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 28px; margin-top: 28px; }
+  .aw-grid::after { display: none; }
+  .aw-item { flex: none; }
+  .aw-cover { aspect-ratio: var(--arm); }
+  .aw-name { margin-top: 10px; font-size: 16px; line-height: 21px; }
+  .aw-meta { font-size: 14px; line-height: 19px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aw-cover img { transition: none; transform: none !important; }
+  .aw-meta > *, .aw-pill { transition: none; }
+}

@@ -11,6 +11,8 @@ export type Field =
   | (Base & { kind: "select"; name: string; options: Option[] })
   | (Base & { kind: "image"; name: string; /** The image has no alt box of its own (the entry has a separate alt-text field). */ noAlt?: boolean })
   | (Base & { kind: "toggle"; name: string; onLabel?: string; offLabel?: string })
+  /** Project ids, in order, chosen from the dashboard's projects (homepage Selected work). null = automatic (the first `defaultCount` published). */
+  | (Base & { kind: "projects"; name: string; max: number; defaultCount: number })
   | (Base & { kind: "range"; name: string; min: number; max: number; step?: number; unit?: string; /** Shows a live preview beside the slider. */ preview?: "partner" | "magnet"; def?: number })
   | (Base & {
       kind: "point";

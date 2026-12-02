@@ -134,3 +134,9 @@ previous / next strip at the bottom are fixed. Stored as `body.page = { v: 2, bl
   - `ProjectLivePreview.tsx` draws the frames and the bar inside the preview frame.
   - `ProjectLivePane.tsx` carries `rmz-select` and `rmz-block-action` messages.
   - `ProjectEditor.tsx` holds the selection and runs the bar's actions (they go into undo).
+
+## All Work page and the homepage selection
+
+- **Website → Selected work → Projects on the homepage**: which published projects the homepage's Selected work shows, in order (project ids in the `workIntro` section's `selection`; no migration). Automatic until chosen (the first 6 published); "Remove all" keeps it empty; "Back to automatic" returns to the first 6. Unpublished or deleted choices are marked here and skipped on the site.
+- **Website → Other pages → All Work page** (`allWork` section): the heading and an optional introduction of `/work`. Preview: `/admin/preview/work`. The cards, count and filters come from the published projects.
+- **Project → Cover focal point**: where the cover stays in view when it is cropped (All Work on phones, Selected work cards). Saved as `coverFocus` `{ x, y }` (0–1) in the project body; not set = the centre.

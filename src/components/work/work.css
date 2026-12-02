@@ -50,6 +50,12 @@
 .wk-headrow { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; }
 .wk-h2 { font-size: 112px; }
 .wk-intro { max-width: 340px; font-size: 16px; margin: 0; }
+/* "View all work ↗" (to /work): under the intro on desktop; alone at the right of the heading on phones, where the intro is hidden. */
+.wk-side { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
+.wk-all { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; margin-bottom: -12px; font-size: 12px; color: var(--color-cream); text-decoration: none; }
+.wk-all span { transition: transform 0.25s var(--ease-out-soft); }
+.wk-all:hover, .wk-all:focus-visible { text-decoration: underline; text-decoration-color: var(--color-red); text-decoration-thickness: 1px; text-underline-offset: 6px; }
+.wk-all:hover span, .wk-all:focus-visible span { transform: translate(2px, -2px); }
 .wk-chips { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
 .wk-empty { position: absolute; left: 64px; right: 64px; top: 320px; }
 .wk-stage { position: absolute; left: -240px; width: 1920px; top: 274px; height: 626px; perspective: 1700px; perspective-origin: 50% 38%; --cx: 50%; --ty: 18px; --cw: 740px; --dx: 490px; overflow: hidden; touch-action: pan-y; }
@@ -134,6 +140,9 @@
   .wk-chip { height: 34px; padding: 0 12px; font-size: 10px; letter-spacing: 0.12em; gap: 6px; }
   .wk-chip i { font-size: 9px; }
   .wk-intro { display: none; }
+  /* phones: on the small label's line, at the right, so the heading keeps its single line */
+  .wk-side { position: absolute; top: -10px; right: 0; gap: 0; }
+  .wk-all { font-size: 10px; min-height: 34px; margin-bottom: 0; white-space: nowrap; }
   .wk-chips { flex-wrap: nowrap; overflow-x: auto; margin-top: 12px; margin-right: calc(var(--gutter) / var(--wk-sc, 1) * -1); padding-right: calc(var(--gutter) / var(--wk-sc, 1)); scrollbar-width: none; }
   .wk-chips::-webkit-scrollbar { display: none; }
   .wk-empty { left: calc(var(--gutter) / var(--wk-sc, 1)); right: calc(var(--gutter) / var(--wk-sc, 1)); top: 200px; }

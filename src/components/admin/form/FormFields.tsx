@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useId } from "react";
 import type { Errors, Field, Obj } from "./spec";
+import { ProjectSelectionField } from "./ProjectSelectionField";
 import { ImageField } from "./ImageField";
 import { SequenceField } from "./SequenceField";
 import { VideoField } from "./VideoField";
@@ -117,6 +118,8 @@ function FieldBody({ field, value, onChange, path, errors }: { field: Field; val
       );
     case "image":
       return <ImageField label={field.label} help={field.help} error={error} value={(v as Obj | null | undefined) ?? null} onChange={set} noAlt={field.noAlt} />;
+    case "projects":
+      return <ProjectSelectionField label={field.label} help={field.help} error={error} value={v} onChange={set} max={field.max} defaultCount={field.defaultCount} />;
     case "toggle": {
       const on = v === true;
       return (

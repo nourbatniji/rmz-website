@@ -23,10 +23,10 @@
 /* 14 / 500 text links; a one-pixel underline is drawn on hover/focus without moving anything; the current section is a short red underline */
 .sh-link, .sh-menubtn { position: relative; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; font-size: 14px; font-weight: 500; letter-spacing: .02em; color: rgba(243,232,204,.86); cursor: pointer; background: none; border: 0; padding: 0; text-shadow: 0 0 12px rgba(15,15,14,.65), 0 1px 2px rgba(15,15,14,.5); }
 .sh-link::after { content: ""; position: absolute; left: 0; right: 0; bottom: 9px; height: 1px; background: currentColor; transform: scaleX(0); transform-origin: left; }
-.sh-link:hover, .sh-link:focus-visible, .sh-menubtn:hover, .sh-menubtn:focus-visible, .sh-link[aria-current="location"] { color: var(--color-cream); }
+.sh-link:hover, .sh-link:focus-visible, .sh-menubtn:hover, .sh-menubtn:focus-visible, .sh-link[aria-current] { color: var(--color-cream); }
 .sh-link:hover::after, .sh-link:focus-visible::after { transform: scaleX(1); }
-.sh-link[aria-current="location"]::before { content: ""; position: absolute; left: 50%; bottom: 5px; width: 14px; height: 2px; margin-left: -7px; background: var(--color-red); }
-.sh-end .sh-link[aria-current="location"]::before { left: calc(50% - 8px); }
+.sh-link[aria-current]::before { content: ""; position: absolute; left: 50%; bottom: 5px; width: 14px; height: 2px; margin-left: -7px; background: var(--color-red); }
+.sh-end .sh-link[aria-current]::before { left: calc(50% - 8px); }
 .sh-arrow { flex: none; }
 .sh-link:hover .sh-arrow, .sh-link:focus-visible .sh-arrow { transform: translate(1.5px, -1.5px); }
 
@@ -51,6 +51,6 @@
   .sh.is-open .sh-sheet { opacity: 1; visibility: visible; transform: none; }
   .sh-sheet-nav { display: flex; flex-direction: column; align-items: flex-start; }
   .sh-slink { display: inline-flex; align-items: center; gap: 10px; min-height: 54px; font-size: 20px; font-weight: 500; letter-spacing: -.005em; color: rgba(243,232,204,.78); }
-  .sh-slink[aria-current="location"] { color: var(--color-cream); }
-  .sh-slink[aria-current="location"]::after { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--color-red); }
+  .sh-slink[aria-current] { color: var(--color-cream); }
+  .sh-slink[aria-current]::after { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--color-red); }
 }

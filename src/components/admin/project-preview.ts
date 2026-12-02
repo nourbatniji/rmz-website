@@ -35,6 +35,9 @@ export function toPreviewProject(v: { name: string; slug: string; category: stri
     client: typeof b.client === "string" && b.client ? b.client : null,
     palette,
     image,
+    ...(b.coverFocus && typeof b.coverFocus === "object" && typeof (b.coverFocus as Obj).x === "number" && typeof (b.coverFocus as Obj).y === "number"
+      ? { coverFocus: { x: (b.coverFocus as Obj).x as number, y: (b.coverFocus as Obj).y as number } }
+      : {}),
     about: str(b.about),
     services: str(b.services),
     brief: str(b.brief),
