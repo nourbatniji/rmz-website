@@ -215,7 +215,13 @@ function CellEditor({ cell, onChange, sid, tag, fallback, kinds, allowBelow, all
           {!cell.video?.src && <Text label="Label while the video is missing" value={cell.label} onChange={(v) => set({ label: v })} placeholder="Video placeholder" max={600} />}
         </>
       )}
-      {kind === "text" && <Text label={`Text ${tag}`} rows={4} value={cell.text} onChange={(v) => set({ kind: "text", text: v })} help={TOKENS_HELP} max={4000} />}
+      {kind === "text" && (
+        <>
+          <Text label={`Text ${tag}`} rows={4} value={cell.text} onChange={(v) => set({ kind: "text", text: v })} help={TOKENS_HELP} max={4000} />
+          <Choice label="Text size" value={cell.textSize ?? "m"} options={[{ value: "s", label: "Small" }, { value: "m", label: "Normal" }, { value: "l", label: "Large" }, { value: "xl", label: "Extra large" }]} onPick={(v) => set({ textSize: v === "m" ? undefined : v })} />
+          <Choice label="Text align" value={cell.textAlign ?? "left"} options={[{ value: "left", label: "Left" }, { value: "center", label: "Centre" }, { value: "right", label: "Right" }]} onPick={(v) => set({ textAlign: v === "left" ? undefined : v })} />
+        </>
+      )}
       {kind === "empty" && <p className="text-xs text-fg/55">These columns stay empty (on phones nothing is shown).</p>}
       {(kind === "image" || kind === "video") && (
         <details className="rounded-lg border border-fg/10 px-3 py-2">

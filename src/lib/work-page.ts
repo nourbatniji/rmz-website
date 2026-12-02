@@ -195,8 +195,8 @@ export function legacyPage(p: WorkProject): ProjectPage {
           if (one && two) side = { ...pic("showcase.image1", "1:1"), below: pic("showcase.image2", "3:2") };
           else if (one) side = pic("showcase.image1", "1:1");
           else if (two) side = pic("showcase.image2", "3:2");
-          else if (keep("showcase.text") && p.about) side = { kind: "text", text: "{about}" };
-          add({ ...base, type: "row", columns: "4-8", ratio: "16:9", heights: "own", autoplay: !!vid?.autoplay, cells: [side, keep("showcase.film") ? film("Production film · video placeholder") : empty] });
+          else if (keep("showcase.text") && p.about) side = { kind: "text", text: "{about}", textSize: "l" };
+          add({ ...base, type: "row", columns: "4-8", ratio: "16:9", heights: "own", ...(side.kind === "text" ? { align: "center" as const } : {}), autoplay: !!vid?.autoplay, cells: [side, keep("showcase.film") ? film("Production film · video placeholder") : empty] });
         }
         break;
       }

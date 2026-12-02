@@ -230,6 +230,8 @@ const cellSchema: z.ZodType<PageCell> = z.lazy(() =>
     image: imageRefSchema.nullable().optional(),
     video: z.object({ src: mediaUrl.optional(), width: z.number().int().positive().optional(), height: z.number().int().positive().optional(), poster: mediaUrl.optional() }).nullable().optional(),
     text: text.max(4000).optional(),
+    textSize: z.enum(["s", "m", "l", "xl"]).optional(),
+    textAlign: z.enum(["left", "center", "right"]).optional(),
     ratio: blockRatio.optional(),
     device: z.enum(["browser", "phone"]).optional(),
     label: text.max(600).optional(),

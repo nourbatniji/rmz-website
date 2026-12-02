@@ -187,7 +187,7 @@ export function makeBlock(presetId: string, taken: Iterable<string>): PageBlock 
 
 /** The same block without its pictures, videos and words (sizes kept): used to copy a layout into a new project. */
 export function emptied(b: PageBlock, id: string): PageBlock {
-  const cell = (c: PageCell): PageCell => ({ ...(c.kind ? { kind: c.kind } : {}), ...(c.ratio ? { ratio: c.ratio } : {}), ...(c.device ? { device: c.device } : {}), ...(c.drop ? { drop: true } : {}), ...(c.below ? { below: cell(c.below) } : {}) });
+  const cell = (c: PageCell): PageCell => ({ ...(c.kind ? { kind: c.kind } : {}), ...(c.ratio ? { ratio: c.ratio } : {}), ...(c.device ? { device: c.device } : {}), ...(c.drop ? { drop: true } : {}), ...(c.textSize ? { textSize: c.textSize } : {}), ...(c.textAlign ? { textAlign: c.textAlign } : {}), ...(c.below ? { below: cell(c.below) } : {}) });
   const base = { ...b, id };
   switch (base.type) {
     case "row":
