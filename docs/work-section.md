@@ -1,6 +1,6 @@
 # Work section (archive + project pages)
 
-**Routes:** archive = homepage section `#work-archive`, placed after Minds (`/work` redirects there) · `/work/[slug]` (project, opened from the archive) · **Components:** `src/components/work/` (`WorkArchive.tsx`, `ProjectCase.tsx`, `art.ts`, `work.css`) · **Content:** `src/content/work-types.ts`, `src/content/dev/work.ts`, read only through `src/lib/content/work.ts`.
+**Routes:** Selected work = homepage section `#work` (a curated choice, placed after Minds) · `/work` = All Work, every published project (see the last section) · `/work/[slug]` (project, opened from either) · **Components:** `src/components/work/` (`WorkArchive.tsx`, `ProjectCase.tsx`, `art.ts`, `work.css`) · **Content:** `src/content/work-types.ts`, `src/content/dev/work.ts`, read only through `src/lib/content/work.ts`.
 
 ## Source of truth
 - Archive: canvas **B3 · The Spatial Collection** (WorkB3, centred caption, no index, no footer), desktop 1440 + mobile 390.
@@ -54,3 +54,21 @@ New page block `colours` (after the category showcase in the default order): a c
 `page` is drawn through `legacyPage`, which rebuilds the older layout as blocks with the same sizes and spacing (checked against the 31 projects'
 measured layouts at 1440 and 390 before the change). Desktop rows sit on the 12 columns; below 1024px cells stack at their own shape (`--cr`),
 swipe sideways, or the block is hidden. Space above: 0 / 24 / 40 / 64 / 120 px (0 / 24 / 40 / 40 / 64 on phones).
+
+## Update — All Work page (`/work`) and a curated Selected work
+
+**All Work (`/work`)** — approved proposal **"C — Natural Rows"** (canvas "RMZ — All Work page · Proposals A / B / C"). It replaces the old redirect to `/#work`.
+- Every **published** project, in the Projects order; drafts never appear (also not in the dashboard preview). Shared header (its Work link is marked current here) and the shared open footer (`FooterUnfold solo`).
+- Heading "ALL *work.*" with the project count, an optional introduction, rounded filter pills. The filters are derived from the published projects: "All", then each category that has at least one, with the labels of the Selected work filters (`src/lib/work-filters.ts`); Digital is hidden while it has none.
+- ≥ 768 px: rows of equal height in which every cover keeps its own shape — each card's flex-grow and flex-basis are its cover's width:height, so a full row is justified and every cover in it has the same height; the last row keeps the target height (`--aw-h: clamp(150px, 15.5vw, 300px)`). Nothing is cropped.
+- < 768 px: one column; covers taller than 4:5 are cropped to 4:5 around the project's **cover focal point** (Project → Cover focal point; centre when not set).
+- Name under the cover, category under it in the italic accent. Hover / keyboard focus: the cover eases in 3 %, the category line changes to "View project ↗" (red underline). Both lines share one grid cell, so nothing moves, and the category only fades (opacity), so it stays in the link's accessible name. Each whole card is one link to `/work/[slug]`.
+- Covers reserve their space with `aspect-ratio` (and width/height attributes); the first 6 load straight away, the rest lazily. A project without a cover, or whose cover fails to load, gets a plain 4:3 frame (no generated art).
+- Words: dashboard → Website → **All Work page** (`allWork` section: heading, optional introduction), with the usual draft / preview (`/admin/preview/work`) / publish.
+- Code: `src/app/(site)/work/page.tsx`, `src/components/work/all/` (`AllWorkPage.tsx` server, `AllWork.tsx` client, `all-work.css`), `src/app/admin/preview/work/page.tsx`.
+
+**Selected work (`/#work`)** keeps its approved design and motion, but shows a chosen set instead of every project:
+- Dashboard → Website → **Selected work** → "Projects on the homepage": choose published projects and drag / arrow them into order. Saved in the `workIntro` section as `selection` (project ids, so renaming or reordering projects never breaks it) and published with the section.
+- Not chosen yet (`selection` missing or null) = the first 6 published projects. An explicitly empty list stays empty (the section's empty state). A chosen project that is later unpublished or deleted is skipped on the site and marked in the editor (`src/lib/work-selection.ts`). The draft preview resolves the draft choice against the published projects, so it shows what publishing would show.
+- Cards are numbered 01, 02… within the selection. "View all work ↗" links to `/work` (under the intro on desktop; beside the small label on phones, so the heading keeps its single line).
+- Project pages: "← All work" and "Back to all work" now go to `/work`. Saved header / footer links are not rewritten (the header's Work link still targets `/#work`).

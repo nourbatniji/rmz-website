@@ -108,6 +108,8 @@ export type PageBlockType = PageBlock["type"];
 export type ProjectPage = { v: 2; blocks: PageBlock[] };
 
 export type WorkProject = {
+  /** The project's database id (stable across renames). Missing on the built-in demo projects. */
+  id?: string;
   slug: string;
   /** Two-digit label, e.g. "01". */
   number: string;
@@ -122,6 +124,8 @@ export type WorkProject = {
   palette: [string, string, string, string];
   /** Hero image. `null` = not delivered yet (labelled placeholder art is shown). */
   image: ImageRef | null;
+  /** Which point of the cover stays in view wherever it is cropped (0–1 of the picture: x → right, y → down). Missing = the centre. */
+  coverFocus?: { x: number; y: number };
   about: string;
   services: string;
   brief: string;
@@ -167,5 +171,18 @@ export type WorkContent = {
   emptyTitle: string;
   emptyBody: string;
   contact: { label: string; href: string };
+  /**
+   * Homepage Selected work: the projects it shows, in order, by project id. Missing or null = not chosen yet (the first six published projects);
+   * an empty list = none. Ids of projects that were deleted or unpublished are skipped (src/lib/work-selection.ts).
+   */
+  selection?: string[] | null;
   projects: WorkProject[];
+};
+
+/** The All Work page (/work): its heading and optional introduction. The cards are the published projects themselves. */
+export type AllWorkContent = {
+  headingLead: string;
+  headingEmphasis: string;
+  /** Optional; empty = no introduction. */
+  intro: string;
 };

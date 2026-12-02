@@ -1,7 +1,7 @@
 import "server-only";
 import type { z } from "zod";
 import { devHomepageContent as dev } from "@/content/dev/homepage";
-import { devWorkContent as devWork } from "@/content/dev/work";
+import { devAllWork, devWorkContent as devWork } from "@/content/dev/work";
 import { devClosingContent, devContactContent } from "@/content/dev/closing";
 import type { CollaborationsContent } from "@/content/collab-types";
 import * as s from "@/content/schemas";
@@ -23,6 +23,7 @@ export const sectionSchemas: Record<SectionKey, z.ZodType<unknown>> = {
   collaborations: s.collaborationsSchema,
   contact: s.contactSchema,
   footer: s.footerSchema,
+  allWork: s.allWorkSchema,
 };
 
 /** Built-in content (the dev files). Used when the database has nothing valid for a section, and by "Reset to default". */
@@ -50,6 +51,8 @@ export function defaultSection(key: SectionKey): unknown {
       return devContactContent;
     case "footer":
       return devClosingContent.footer;
+    case "allWork":
+      return devAllWork;
     case "workIntro": {
       const { label, headingLead, headingEmphasis, intro, categories, emptyTitle, emptyBody, contact } = devWork;
       return { label, headingLead, headingEmphasis, intro, categories, emptyTitle, emptyBody, contact };

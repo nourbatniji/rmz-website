@@ -15,11 +15,11 @@ import { StatementRotator } from "@/components/home/statement/StatementRotator";
 import { WorkArchive } from "@/components/work/WorkArchive";
 import { getContactContent } from "@/lib/content/closing";
 import { getCollaborationsContent, getFooterSection, getHomepageContent } from "@/lib/content/homepage";
-import { getWorkContent } from "@/lib/content/work";
+import { getSelectedWork, getWorkContent } from "@/lib/content/work";
 
 /**
  * Homepage in the approved canvas order:
- * hero → showreel corridor → statement → About (scroll-linked scrubber, Journey V2 layout) → services (orbital lens) → Minds → work archive (links to /work/[slug]) → collaborations → contact form (C01-D aperture reveal, the footer's curtain) → footer.
+ * hero → showreel corridor → statement → About (scroll-linked scrubber, Journey V2 layout) → services (orbital lens) → Minds → Selected work (the projects chosen in the dashboard; links to /work/[slug] and to /work) → collaborations → contact form (C01-D aperture reveal, the footer's curtain) → footer.
  * Sections not built yet are compact dev markers (DevSectionPlaceholder, currently none).
  *
  * `draft` = admin preview: reads the unpublished draft content instead of the published content.
@@ -27,12 +27,15 @@ import { getWorkContent } from "@/lib/content/work";
  */
 export async function HomePage({ draft = false, only }: { draft?: boolean; only?: SectionKey }) {
   const { site, hero, corridor, statement, services, lens, minds, featured } = await getHomepageContent({ draft });
-  const { projects, ...work } = await getWorkContent({ draft });
-  const [collaborations, footer, contact] = await Promise.all([getCollaborationsContent({ draft }), getFooterSection({ draft }), getContactContent({ draft })]);
+  // Selected work shows the projects chosen in the dashboard (default: the first six published), not the whole archive; /work lists them all.
+  const { projects: _all, selection: _selection, ...work } = await getWorkContent({ draft });
+  void _all;
+  void _selection;
+  const [selected, collaborations, footer, contact] = await Promise.all([getSelectedWork({ draft }), getCollaborationsContent({ draft }), getFooterSection({ draft }), getContactContent({ draft })]);
   const archive = (
     <WorkArchive
       {...work}
-      projects={projects.map(({ slug, number, name, category, discipline, year, client, services, palette, image }) => ({ slug, number, name, category, discipline, year, client, services, palette, image }))}
+      projects={selected.map(({ slug, number, name, category, discipline, year, client, services, palette, image, coverFocus }) => ({ slug, number, name, category, discipline, year, client, services, palette, image, coverFocus }))}
     />
   );
   if (only) {
@@ -51,6 +54,7 @@ export async function HomePage({ draft = false, only }: { draft?: boolean; only?
       collaborations: <Collaborations content={collaborations} />,
       contact: <ContactReveal content={contact} />,
       footer: <FooterCompact content={footer} />,
+      allWork: null, // not a homepage section: its preview is /admin/preview/work
     }[only];
     return <main id="top"><AnchorNavigator />{one}</main>;
   }

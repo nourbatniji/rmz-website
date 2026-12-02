@@ -3,7 +3,7 @@ import { ImportBuiltInButton } from "@/components/admin/ImportBuiltInButton";
 import { needsList, sectionPill } from "@/components/admin/SectionStatus";
 import { card, primaryBtn, secondaryBtn, StatusPill } from "@/components/admin/ui";
 import { fmtAgo } from "@/lib/admin/format";
-import { SECTION_META, PAGE_ORDER, type SectionKey } from "@/lib/admin/section-meta";
+import { SECTION_META, EDITOR_ORDER, type SectionKey } from "@/lib/admin/section-meta";
 import { getSectionStates } from "@/lib/admin/section-status";
 import { requireAdmin } from "@/lib/admin/session";
 import { db } from "@/lib/db";
@@ -25,7 +25,7 @@ export default async function OverviewPage() {
   ]);
 
   const byKey = new Map(states.map((s) => [s.key, s]));
-  const order: SectionKey[] = ["site", ...PAGE_ORDER];
+  const order: SectionKey[] = EDITOR_ORDER;
   const unpublished = states.filter((s) => !s.fromDefault && !s.invalid && s.draftChanges);
   const broken = states.filter((s) => s.invalid);
   const missingRows = states.filter((s) => s.fromDefault).length;

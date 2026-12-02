@@ -1,6 +1,7 @@
 import { COPY_STATUS_FULL, type Field, type Obj } from "./spec";
 import type { SectionKey } from "@/lib/admin/section-meta";
 import { CALIBRATION_OVERVIEW, CALIBRATION_VIEWS, FALLBACK_VIEW, WORLD_ZOOM } from "@/content/lens-world-defaults";
+import { DEFAULT_SELECTION_COUNT } from "@/lib/work-selection";
 
 const MIND_IDS = Array.from({ length: 8 }, (_, i) => `mind-0${i + 1}`);
 const cs = (values: string[]) => COPY_STATUS_FULL.filter((o) => values.includes(o.value));
@@ -422,6 +423,14 @@ export const SECTION_FIELDS: Record<SectionKey, Field[]> = {
     },
   ],
   workIntro: [
+    {
+      kind: "projects",
+      name: "selection",
+      label: "Projects on the homepage",
+      help: "Selected work is a curated choice; the All Work page (/work) lists every published project. Only published projects can be chosen.",
+      max: 50,
+      defaultCount: DEFAULT_SELECTION_COUNT,
+    },
     { kind: "text", name: "label", label: "Section label" },
     { kind: "text", name: "headingLead", label: "Heading: first part" },
     { kind: "text", name: "headingEmphasis", label: "Heading: italic part" },
@@ -430,6 +439,7 @@ export const SECTION_FIELDS: Record<SectionKey, Field[]> = {
       kind: "list",
       name: "categories",
       label: "Filters",
+      help: "Also used on the All Work page, where a filter is only shown while it has published projects.",
       fixed: true,
       fixedOrder: true,
       title: (it) => str(it, "label", "Filter"),
@@ -447,6 +457,11 @@ export const SECTION_FIELDS: Record<SectionKey, Field[]> = {
       ],
     },
   ],
+  allWork: [
+    { kind: "text", name: "headingLead", label: "Heading: first part", placeholder: "All" },
+    { kind: "text", name: "headingEmphasis", label: "Heading: italic part", placeholder: "work.", help: "Shown in the italic accent style." },
+    { kind: "text", name: "intro", label: "Introduction (optional)", multiline: true, rows: 3, help: "A short line under the heading. Leave empty for none. The project count, the filters and the cards come from Projects." },
+  ],
 };
 
 export const PROJECT_CATEGORIES = [
@@ -461,6 +476,17 @@ export const PROJECT_FIELDS: Field[] = [
   { kind: "text", name: "year", label: "Year", placeholder: "2026" },
   { kind: "text", name: "client", label: "Client", nullable: true, help: "Leave empty if not supplied yet." },
   { kind: "image", name: "image", label: "Hero image", help: "21:10 works best." },
+  {
+    kind: "point",
+    name: "coverFocus",
+    role: "focal",
+    label: "Cover focal point",
+    help: "The part of the cover that stays in view wherever it has to be cropped: on the All Work page on phones (covers taller than 4:5) and on the homepage's Selected work cards. Not set = the centre.",
+    image: (_root, local) => {
+      const im = local.image as { src?: unknown } | null | undefined;
+      return typeof im?.src === "string" && im.src ? im.src : null;
+    },
+  },
   { kind: "strings", name: "palette", label: "Palette (ground, deep, signal, ink)", fixed: true, color: true },
   {
     kind: "list",

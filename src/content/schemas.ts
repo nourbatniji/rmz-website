@@ -10,7 +10,7 @@ import type {
   SiteContent,
   StatementContent,
 } from "./types";
-import type { PageBlock, PageCell, ProjectPage, WorkContent, WorkProject } from "./work-types";
+import type { AllWorkContent, PageBlock, PageCell, ProjectPage, WorkContent, WorkProject } from "./work-types";
 import type { ContactContent, FooterContent } from "./closing-types";
 import { MAGNET_SCALE, PARTNER_SCALE, type CollaborationsContent } from "./collab-types";
 import { WORLD_ZOOM } from "./lens-world-defaults";
@@ -195,11 +195,25 @@ export const workIntroSchema = z.object({
   emptyTitle: text,
   emptyBody: text,
   contact: z.object({ label: required("Label"), href: linkSchema }),
+  /** Homepage Selected work, by project id, in order. Missing / null = the first six published projects; [] = none. */
+  selection: z
+    .array(z.string().trim().min(1).max(64))
+    .max(50, "Choose at most 50 projects")
+    .refine((l) => new Set(l).size === l.length, "A project is chosen twice")
+    .nullable()
+    .optional(),
 });
 // Compile-time check: the schema output must satisfy the contract (minus projects).
 type _WorkIntro = Omit<WorkContent, "projects">;
 const _workIntroCheck: z.ZodType<_WorkIntro> = workIntroSchema;
 void _workIntroCheck;
+
+/** The All Work page (/work): heading and optional introduction. */
+export const allWorkSchema: z.ZodType<AllWorkContent> = z.object({
+  headingLead: required("Heading"),
+  headingEmphasis: text,
+  intro: text.max(600, "Keep the introduction under 600 characters"),
+});
 
 /** The project page as blocks (see PageBlock in work-types.ts). Every size is a choice from a fixed list; spans add up to 12 at most. */
 const blockRatio = z.enum(["21:9", "16:9", "16:10", "3:2", "4:3", "1:1", "4:5", "3:4", "9:16", "9:19", "auto"]);
@@ -333,6 +347,8 @@ export const projectBodySchema = z.object({
   client: text.nullable(),
   palette: z.tuple([color, color, color, color]),
   image: imageRefSchema.nullable(),
+  /** Where the cover is held when it has to be cropped (0–1 of the picture). Missing = the centre. */
+  coverFocus: z.object({ x: unit, y: unit }).optional(),
   about: text,
   services: text,
   brief: text,
@@ -387,13 +403,13 @@ export const projectSlugSchema = z
 export const projectCategorySchema = z.enum(["brand", "camp", "dig", "cont"]);
 
 export function toWorkProject(
-  row: { slug: string; name: string; category: string; body: unknown },
+  row: { id?: string; slug: string; name: string; category: string; body: unknown },
   number: string,
 ): WorkProject | null {
   const body = projectBodySchema.safeParse(row.body);
   const category = projectCategorySchema.safeParse(row.category);
   if (!body.success || !category.success) return null;
-  return { slug: row.slug, number, name: row.name, category: category.data, ...body.data };
+  return { ...(row.id ? { id: row.id } : {}), slug: row.slug, number, name: row.name, category: category.data, ...body.data };
 }
 
 /** Collaborations (magnetic logos). Optional/nullable fields are filled by defaults so older saved content keeps working. */

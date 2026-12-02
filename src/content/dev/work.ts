@@ -1,4 +1,4 @@
-import type { WorkCategory, WorkContent, WorkProject } from "../work-types";
+import type { AllWorkContent, WorkCategory, WorkContent, WorkProject } from "../work-types";
 
 /**
  * Development content for the Work section. EVERYTHING here is demo content taken from the approved canvas
@@ -121,4 +121,11 @@ export const devWorkContent: WorkContent = {
   emptyBody: "No projects have been published yet. Tell us about yours.",
   contact: { label: "Start a project", href: "mailto:management@rmz.solutions" },
   projects,
+};
+
+/** The All Work page (/work): the approved design's heading ("ALL work."), no introduction until one is written in the dashboard. */
+export const devAllWork: AllWorkContent = {
+  headingLead: "All",
+  headingEmphasis: "work.",
+  intro: "",
 };

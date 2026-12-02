@@ -26,7 +26,7 @@ export async function readSections(draft: boolean): Promise<Record<string, unkno
   }
 }
 
-export type ProjectRow = { slug: string; name: string; category: string; body: unknown };
+export type ProjectRow = { id: string; slug: string; name: string; category: string; body: unknown };
 
 /** Project rows in display order, or null when the table is empty / unreachable (then the built-in demo projects are used). */
 export async function readProjects(draft: boolean): Promise<ProjectRow[] | null> {
@@ -38,7 +38,7 @@ export async function readProjects(draft: boolean): Promise<ProjectRow[] | null>
     const rows = await db.project.findMany({
       where: draft ? {} : { status: "published" },
       orderBy: [{ order: "asc" }, { createdAt: "asc" }],
-      select: { slug: true, name: true, category: true, body: true },
+      select: { id: true, slug: true, name: true, category: true, body: true },
     });
     return rows;
   } catch {

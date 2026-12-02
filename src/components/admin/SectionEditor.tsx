@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { discardDraft, publishSection, resetSectionToDefault, saveSectionDraft, type SectionResult } from "@/lib/admin/section-actions";
-import { PAGE_ORDER, SECTION_META, type SectionKey } from "@/lib/admin/section-meta";
+import { EDITOR_ORDER, SECTION_META, type SectionKey } from "@/lib/admin/section-meta";
 import { EditorBar } from "./EditorBar";
 import { describeFields } from "./form/field-map";
 import { Fields, RootValueContext } from "./form/FormFields";
+import { ProjectOptionsContext, type ProjectOption } from "./form/ProjectSelectionField";
 import { SECTION_FIELDS } from "./form/section-specs";
 import { stableStringify, type Errors, type Obj } from "./form/spec";
 import { PreviewFrame } from "./PreviewFrame";
@@ -17,11 +18,12 @@ import { useUnsavedGuard } from "./useUnsavedGuard";
 
 /** Every section shows the live preview beside the form on wide screens (it can be hidden). Edits are auto-saved to the DRAFT shortly after you stop typing so the preview follows them; nothing goes live until Publish. */
 const AUTOSAVE_MS = 1200;
-const ORDER: SectionKey[] = ["site", ...PAGE_ORDER];
+const ORDER: SectionKey[] = EDITOR_ORDER;
 
 export type SectionStatus = { publishedSnapshot: string | null; updatedAt: string | null; updatedBy: string | null; publishedAt: string | null; fromDefault: boolean };
 
-export function SectionEditor({ sectionKey, initial, status }: { sectionKey: SectionKey; initial: Obj; status: SectionStatus }) {
+/** `projects`: the dashboard's projects, for sections that choose projects (Selected work). */
+export function SectionEditor({ sectionKey, initial, status, projects }: { sectionKey: SectionKey; initial: Obj; status: SectionStatus; projects?: ProjectOption[] }) {
   const meta = SECTION_META[sectionKey];
   const [savedSnap, setSavedSnap] = useState(() => stableStringify(initial));
   const [pubSnap, setPubSnap] = useState<string | null>(status.publishedSnapshot);
@@ -194,7 +196,7 @@ export function SectionEditor({ sectionKey, initial, status }: { sectionKey: Sec
 
   /** Open the preview tab right away (browsers block tabs opened after a delay), then point it at the page once the draft is saved. */
   function preview() {
-    const url = `/admin/preview#${meta.anchor}`;
+    const url = meta.preview ?? `/admin/preview#${meta.anchor}`;
     const tab = window.open("about:blank", "_blank");
     const go = () => (tab ? (tab.location.href = url) : window.open(url, "_blank"));
     if (!dirty) return void go();
@@ -275,7 +277,9 @@ export function SectionEditor({ sectionKey, initial, status }: { sectionKey: Sec
             </div>
           )}
           <RootValueContext.Provider value={data}>
-            <Fields fields={SECTION_FIELDS[sectionKey]} value={data} onChange={edit} path="" errors={errors} />
+            <ProjectOptionsContext.Provider value={projects ?? null}>
+              <Fields fields={SECTION_FIELDS[sectionKey]} value={data} onChange={edit} path="" errors={errors} />
+            </ProjectOptionsContext.Provider>
           </RootValueContext.Provider>
           <nav aria-label="Other sections" className="mt-6 flex items-center gap-3 border-t border-fg/8 pt-3 text-sm">
             {prev ? (
@@ -298,7 +302,7 @@ export function SectionEditor({ sectionKey, initial, status }: { sectionKey: Sec
 
         {showPreview && (
           <section aria-label="Live preview" className="hidden min-w-0 xl:sticky xl:top-36 xl:block xl:self-start">
-            <PreviewFrame section={sectionKey} reloadKey={reloadKey} note={previewNote} focusItem={openItem} fields={previewFields} activePath={activePath} onFieldClick={jumpToField} />
+            <PreviewFrame section={sectionKey} src={meta.preview} reloadKey={reloadKey} note={previewNote} focusItem={openItem} fields={previewFields} activePath={activePath} onFieldClick={jumpToField} />
           </section>
         )}
       </div>

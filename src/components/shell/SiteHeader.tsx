@@ -21,9 +21,13 @@ export function SiteHeader({ brand, nav }: SiteContent) {
   const trigger = useRef<HTMLButtonElement>(null);
   const followed = useRef(false);
   const pathname = usePathname();
-  const onHome = pathname === "/" || pathname.startsWith("/admin/preview");
+  // The All Work page (/work) continues the homepage's Work section: there, the Work link is marked as the current page.
+  const onAllWork = pathname === "/work" || pathname === "/admin/preview/work";
+  const onHome = !onAllWork && (pathname === "/" || pathname.startsWith("/admin/preview"));
   // Off the homepage (e.g. /work/[slug]) a bare "#section" must point back at the homepage. The saved destination is honoured as written: nothing is inferred from the label.
   const link = (href: string) => (onHome || !href.startsWith("#") ? href : `/${href}`);
+  const current = (href: string): "location" | "page" | undefined =>
+    onHome ? (active === anchorIdOf(href) ? "location" : undefined) : onAllWork && (anchorIdOf(href) === "work" || href === "/work") ? "page" : undefined;
   const close = () => setOpen(false);
   useOverlay(open, close, panel, trigger, followed);
 
@@ -81,14 +85,14 @@ export function SiteHeader({ brand, nav }: SiteContent) {
 
         <nav aria-label="Primary" className="sh-links">
           {links.map((item) => (
-            <a key={item.href} href={link(item.href)} className="sh-link" aria-current={onHome && active === anchorIdOf(item.href) ? "location" : undefined}>
+            <a key={item.href} href={link(item.href)} className="sh-link" aria-current={current(item.href)}>
               {item.label}
             </a>
           ))}
         </nav>
 
         <div className="sh-end">
-          <a href={link(contact.href)} className="sh-link" aria-current={onHome && active === anchorIdOf(contact.href) ? "location" : undefined}>
+          <a href={link(contact.href)} className="sh-link" aria-current={current(contact.href)}>
             {contact.label}
             <Arrow />
           </a>
@@ -103,7 +107,7 @@ export function SiteHeader({ brand, nav }: SiteContent) {
       <div id="site-menu" ref={panel} className="sh-sheet" aria-hidden={!open} inert={!open}>
         <nav aria-label="Primary" className="sh-sheet-nav">
           {links.map((item) => (
-            <a key={item.href} href={link(item.href)} className="sh-slink" aria-current={onHome && active === anchorIdOf(item.href) ? "location" : undefined} onClick={() => { followed.current = true; close(); }}>
+            <a key={item.href} href={link(item.href)} className="sh-slink" aria-current={current(item.href)} onClick={() => { followed.current = true; close(); }}>
               {item.label}
             </a>
           ))}
