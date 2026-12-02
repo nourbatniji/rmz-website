@@ -18,7 +18,7 @@ const BLUE = "#2f7bff";
  * preview). Every block can be dragged, hidden, duplicated or deleted, and new ones added anywhere. The back link at the top and the
  * previous / next strip at the bottom are the only fixed parts.
  */
-export function PageBuilder({ body, onBody, project, errors, onActive, flashId, selected, onSelect }: { body: Obj; onBody: (next: Obj) => void; project: WorkProject; errors: Errors; onActive?: (id: string | null) => void; flashId?: string | null; selected: string | null; onSelect: (id: string | null) => void }) {
+export function PageBuilder({ body, onBody, project, errors, onActive, flashId, selected, onSelect, websiteFocus = null, onWebsiteFocus }: { body: Obj; onBody: (next: Obj) => void; project: WorkProject; errors: Errors; onActive?: (id: string | null) => void; flashId?: string | null; selected: string | null; onSelect: (id: string | null) => void; /** Website blocks: the stage opened for inspection in the preview. */ websiteFocus?: string | null; onWebsiteFocus?: (key: string | null) => void }) {
   const page = body.page as ProjectPage | undefined;
   const blocks = page?.blocks ?? [];
   /** The tab stays the same from block to block, so sizes can be compared quickly. */
@@ -54,6 +54,8 @@ export function PageBuilder({ body, onBody, project, errors, onActive, flashId, 
   };
   /** Save errors are keyed by position ("page.blocks.3.cells.0.image.src"); show each under its block. */
   const errorsOf = (i: number) => Object.entries(errors).filter(([k]) => k === `page.blocks.${i}` || k.startsWith(`page.blocks.${i}.`)).map(([k, m]) => `${k.split(".").slice(3).join(" › ") || "Block"}: ${m}`);
+  /** The same errors keyed by field inside the block ("url", "sections.0.name"…), for editors that show them beside their fields. */
+  const fieldErrorsOf = (i: number): Errors => Object.fromEntries(Object.entries(errors).filter(([k]) => k.startsWith(`page.blocks.${i}.`)).map(([k, m]) => [k.slice(`page.blocks.${i}.`.length), m]));
   const shown = blocks.filter((b) => !b.hidden).length;
 
   return (
@@ -134,7 +136,7 @@ export function PageBuilder({ body, onBody, project, errors, onActive, flashId, 
                     {isOpen && (
                       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 border-t border-fg/10 p-3">
                         {b.hidden && <p className="rounded-md border border-warn/30 bg-warn/10 px-2.5 py-1.5 text-xs text-warn">This block is hidden, so it isn’t on the website or in the preview. Switch it to Shown to see it.</p>}
-                        <BlockEditor block={b} n={i + 1} onChange={(nb) => update(b.id, nb)} onActive={onActive} flashId={flashId} errors={errs} palette={project.palette} tab={tab} onTab={setTab} />
+                        <BlockEditor block={b} n={i + 1} onChange={(nb) => update(b.id, nb)} onActive={onActive} flashId={flashId} errors={errs} fieldErrors={fieldErrorsOf(i)} palette={project.palette} tab={tab} onTab={setTab} websiteFocus={websiteFocus} onWebsiteFocus={onWebsiteFocus} />
                         <div className="flex flex-wrap items-center gap-3 border-t border-fg/10 pt-2 text-xs">
                           <button type="button" className="font-semibold text-fg/70 hover:text-fg" disabled={i === 0} onClick={() => set(arrayMove(blocks, i, i - 1))}>
                             ↑ Move up

@@ -1,9 +1,12 @@
 import type { CSSProperties, ReactNode } from "react";
 import type { BlockRatio, PageBlock, PageCell, TextParts, WorkProject } from "@/content/work-types";
 import { cellKind, cellRatio, fillTokens, spansOf, startsOf } from "@/lib/work-blocks";
+import { blockRenders } from "@/lib/work-page";
 import { luminance } from "./art";
 import { FitTitle } from "./FitTitle";
 import { ShowcaseVideo } from "./ShowcaseVideo";
+import { DEFAULT_VISIT_LABEL, safeWebsiteUrl } from "@/content/website-presentation";
+import { WebsiteViewport } from "./website/WebsiteViewport";
 
 /**
  * One block of the project page (see PageBlock in src/content/work-types.ts): title, facts, a row of pictures / videos on the 12 columns,
@@ -12,7 +15,7 @@ import { ShowcaseVideo } from "./ShowcaseVideo";
  * `editing` (dashboard preview only) tags the block (data-part) and every picture / video (data-slot "<block id>.<n>") so the editor can match them.
  */
 
-type Ctx = { p: WorkProject; num?: string; editing?: boolean };
+type Ctx = { p: WorkProject; num?: string; editing?: boolean; /** Website block: the stage the editor has open ("<section id>:<desktop|tablet|mobile|compare>"). */ websiteFocus?: string | null };
 
 const col = (v: string): CSSProperties => ({ gridColumn: v });
 const ALIGN = { start: "start", center: "center", end: "end" } as const;
@@ -221,9 +224,10 @@ function Framed({ b, num, place, children }: { b: PageBlock; num?: string; place
   );
 }
 
-export function PageBlockView({ b, p, num, editing }: { b: PageBlock } & Ctx) {
+export function PageBlockView({ b, p, num, editing, websiteFocus = null }: { b: PageBlock } & Ctx) {
   const mobile = b.mobile ?? "stack";
-  const rv = b.motion !== "none" && b.type !== "title" && b.type !== "facts";
+  // The website block runs its own scroll sequence, so it never gets the page's reveal animation.
+  const rv = b.motion !== "none" && b.type !== "title" && b.type !== "facts" && b.type !== "website";
   const wrap = (content: ReactNode) => (
     <section
       className={`wk-bk${rv ? " wk-rv" : ""}${mobile === "hide" ? " wk-desk" : ""}`}
@@ -384,6 +388,24 @@ export function PageBlockView({ b, p, num, editing }: { b: PageBlock } & Ctx) {
           </div>
         </Framed>,
       );
+    case "website": {
+      const visit = safeWebsiteUrl(b.url);
+      const machine = <WebsiteViewport website={b} projectName={p.name} editing={editing} still={b.motion === "none"} focus={websiteFocus} />;
+      const cta = visit ? (
+        <div className="wsv-visit">
+          <a className="wk-cta" href={visit} target="_blank" rel="noopener noreferrer">
+            {b.visitLabel?.trim() || DEFAULT_VISIT_LABEL} ↗<span className="wk-vh"> (opens in a new tab)</span>
+          </a>
+        </div>
+      ) : null;
+      if (!blockRenders(b)) return editing ? hint("Website — Viewport Machine · add a section with at least one screenshot in the Content tab") : null;
+      return wrap(
+        <Framed b={b} num={num} place={b.headingPlace ?? "above"}>
+          {cta}
+          {machine}
+        </Framed>,
+      );
+    }
     case "brand": {
       const swatches = p.palette.map((c, i) => ({ c, name: ["Ground", "Deep", "Signal", "Ink"][i], t: luminance(c) > 0.55 ? "#0F0F0E" : "#F3E8CC" }));
       if (b.panel === false && b.swatches === false) return editing ? hint("Logo panel · the panel and the swatches are both off") : null;

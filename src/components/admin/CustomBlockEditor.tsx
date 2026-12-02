@@ -7,8 +7,10 @@ import { naturalSort, uploadFile } from "@/lib/admin/upload-client";
 import { BACKGROUNDS, cellKind, COLUMN_PRESETS, RATIOS, SPACES, spansOf, TOKENS_HELP, WIDTHS, withoutOwnShape } from "@/lib/work-blocks";
 import { btnCls, inputCls } from "./form/FormFields";
 import { ImageField } from "./form/ImageField";
-import type { Obj } from "./form/spec";
+import type { Errors, Obj } from "./form/spec";
 import { VideoField } from "./form/VideoField";
+import type { WebsitePresentation } from "@/content/website-presentation";
+import { WebsiteEditor } from "./website/WebsiteEditor";
 
 /**
  * Everything about one block of the project page: what is in it (pictures, videos, words) and how it sits on the page
@@ -348,13 +350,13 @@ const TABS: { id: BlockTab; label: string }[] = [
 ];
 
 /** One block's settings, in three tabs: what is in it; its size and layout; its colour band, phones and motion. `tab` / `onTab` let the list keep the same tab from block to block. */
-export function BlockEditor({ block: b, n, onChange, onActive, flashId, errors, palette, tab: tabIn, onTab }: { block: PageBlock; n: number; onChange: (next: PageBlock) => void; onActive?: (id: string | null) => void; flashId?: string | null; errors?: string[]; palette?: string[]; tab?: BlockTab; onTab?: (t: BlockTab) => void }) {
+export function BlockEditor({ block: b, n, onChange, onActive, flashId, errors, fieldErrors, palette, tab: tabIn, onTab, websiteFocus = null, onWebsiteFocus }: { block: PageBlock; n: number; onChange: (next: PageBlock) => void; onActive?: (id: string | null) => void; flashId?: string | null; errors?: string[]; /** This block's save errors keyed by field ("url", "sections.0.name"…). */ fieldErrors?: Errors; palette?: string[]; tab?: BlockTab; onTab?: (t: BlockTab) => void; /** Website block: the stage opened for inspection in the preview. */ websiteFocus?: string | null; onWebsiteFocus?: (key: string | null) => void }) {
   const [ownTab, setOwnTab] = useState<BlockTab>("content");
   const tab = tabIn ?? ownTab;
   const pick = onTab ?? setOwnTab;
   const set: SetFn = (patch) => onChange({ ...b, ...patch } as PageBlock);
   const withHeading = b.type !== "title" && b.type !== "facts" && b.type !== "brand";
-  const roomy = b.type === "row" || b.type === "gallery" || b.type === "split";
+  const roomy = b.type === "row" || b.type === "gallery" || b.type === "split" || b.type === "website";
 
   let content: React.ReactNode = null;
   let look: React.ReactNode = null;
@@ -545,6 +547,13 @@ export function BlockEditor({ block: b, n, onChange, onActive, flashId, errors, 
       );
       look = <Choice label="Columns" value={b.columns ?? 2} options={[1, 2, 3].map((v) => ({ value: v as 1 | 2 | 3, label: String(v) }))} onPick={(v) => set({ columns: v })} />;
       break;
+    case "website": {
+      const setWebsite = (w: WebsitePresentation) => onChange({ ...b, url: w.url, visitLabel: w.visitLabel, sections: w.sections, settings: w.settings } as PageBlock);
+      const focusTo = onWebsiteFocus ?? (() => {});
+      content = <WebsiteEditor part="content" website={b} onChange={setWebsite} errors={fieldErrors} focus={websiteFocus} onFocus={focusTo} />;
+      look = <WebsiteEditor part="settings" website={b} onChange={setWebsite} errors={fieldErrors} focus={websiteFocus} onFocus={focusTo} />;
+      break;
+    }
     case "brand":
       content = (
         <>
@@ -596,9 +605,9 @@ export function BlockEditor({ block: b, n, onChange, onActive, flashId, errors, 
                   <div className="flex flex-wrap items-center gap-4">
                     <Check label="Number it (01 —, 02 —…)" checked={!!b.numbered} onChange={(v) => set({ numbered: v || undefined })} />
                     {b.type !== "split" && (
-                      <Choice label="Heading place" value={b.headingPlace ?? (b.type === "row" || b.type === "gallery" ? "above" : "side")} options={[{ value: "side", label: "Left of the content" }, { value: "above", label: "Above the content" }]} onPick={(v) => set({ headingPlace: v })} />
+                      <Choice label="Heading place" value={b.headingPlace ?? (b.type === "row" || b.type === "gallery" || b.type === "website" ? "above" : "side")} options={[{ value: "side", label: "Left of the content" }, { value: "above", label: "Above the content" }]} onPick={(v) => set({ headingPlace: v })} />
                     )}
-                    {b.type !== "split" && (b.headingPlace ?? (b.type === "row" || b.type === "gallery" ? "above" : "side")) === "above" && (
+                    {b.type !== "split" && (b.headingPlace ?? (b.type === "row" || b.type === "gallery" || b.type === "website" ? "above" : "side")) === "above" && (
                       <Choice label="Space under it" value={b.headingGap ?? "m"} options={[{ value: "s", label: "24px" }, { value: "m", label: "32px" }]} onPick={(v) => set({ headingGap: v === "m" ? undefined : v })} />
                     )}
                   </div>
@@ -624,7 +633,13 @@ export function BlockEditor({ block: b, n, onChange, onActive, flashId, errors, 
               options={b.type === "row" || b.type === "gallery" ? [{ value: "stack", label: "Stack" }, { value: "swipe", label: "Swipe sideways" }, { value: "hide", label: "Hide" }] : [{ value: "stack", label: "Show" }, { value: "hide", label: "Hide" }]}
               onPick={(v) => set({ mobile: v === "stack" ? undefined : v })}
             />
-            <Choice label="Motion" value={b.motion ?? "auto"} options={[{ value: "auto", label: "Animated" }, { value: "none", label: "Still" }]} onPick={(v) => set({ motion: v === "auto" ? undefined : v })} />
+            <Choice
+              label="Motion"
+              hint={b.type === "website" ? "Animated = the scroll sequence (visitors who ask for reduced motion always get the still version). Still = every stage shown one after another." : undefined}
+              value={b.motion ?? "auto"}
+              options={b.type === "website" ? [{ value: "auto", label: "Scroll sequence" }, { value: "none", label: "Still (every stage)" }] : [{ value: "auto", label: "Animated" }, { value: "none", label: "Still" }]}
+              onPick={(v) => set({ motion: v === "auto" ? undefined : v })}
+            />
           </>
         )}
       </div>

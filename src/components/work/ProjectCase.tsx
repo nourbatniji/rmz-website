@@ -14,15 +14,27 @@ import "./work.css";
  * Fixed: the back link at the top and the previous / next project strip at the bottom.
  */
 
-type Props = { project: WorkProject; prev: WorkProject; next: WorkProject; contact: WorkContent["contact"]; seed: number; /** Dashboard preview only: tag every block and picture so the editor can outline them and link them to their fields. */ editing?: boolean };
+type Props = {
+  project: WorkProject;
+  prev: WorkProject;
+  next: WorkProject;
+  contact: WorkContent["contact"];
+  seed: number;
+  /** Dashboard preview only: tag every block and picture so the editor can outline them and link them to their fields. */
+  editing?: boolean;
+  /** Dashboard previews: the website-block stage the editor has open ("<section id>:<stage>"). */
+  websiteFocus?: string | null;
+};
 
 const col = (v: string): CSSProperties => ({ gridColumn: v });
 
-export function ProjectCase({ project: p, prev, next, contact, editing }: Props) {
+export function ProjectCase({ project: p, prev, next, contact, editing, websiteFocus = null }: Props) {
   // Hidden blocks are left off everywhere. The dashboard preview also draws empty blocks (as a dashed note), so they can be found and filled.
   const blocks = pageOf(p).blocks.filter((b) => (editing ? !b.hidden : blockRenders(b)));
   const nums = sectionNumbers(blocks);
   const hasTitle = blocks.some((b) => b.type === "title");
+  // A page with a website presentation carries a large picture of its own, so the next-project name sits a size down.
+  const nextSize = blocks.some((b) => b.type === "website") ? "clamp(32px,4.4cqw,68px)" : "clamp(48px,7.5cqw,112px)";
 
   return (
     <div className="wk">
@@ -35,7 +47,7 @@ export function ProjectCase({ project: p, prev, next, contact, editing }: Props)
         </section>
 
         {blocks.map((b) => (
-          <PageBlockView key={b.id} b={b} p={p} num={nums.get(b.id)} editing={editing} />
+          <PageBlockView key={b.id} b={b} p={p} num={nums.get(b.id)} editing={editing} websiteFocus={websiteFocus} />
         ))}
 
         <section className="wk-px" style={{ marginTop: 160, paddingBottom: 96 }}>
@@ -47,7 +59,7 @@ export function ProjectCase({ project: p, prev, next, contact, editing }: Props)
           <Link href={`/work/${next.slug}`} className="wk-g12 wk-next" style={{ marginTop: 32 }} aria-label={`Next project ${next.number} ${next.name}`}>
             <div style={col("1 / span 6")}>
               <p className="t-meta wk-nm" style={{ color: "var(--color-red)" }}>Next project · {next.number}</p>
-              <p className="t-display wk-nk" style={{ fontSize: "clamp(48px,7.5cqw,112px)", marginTop: 16 }}>{next.name}</p>
+              <p className="t-display wk-nk" style={{ fontSize: nextSize, marginTop: 16 }}>{next.name}</p>
               <p className="t-meta wk-nm" style={{ marginTop: 16, fontSize: 11 }}>{[next.discipline, tagOf(next)].filter((s) => s.trim()).join(" · ")} →</p>
             </div>
             {next.image ? (

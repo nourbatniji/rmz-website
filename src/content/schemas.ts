@@ -14,6 +14,7 @@ import type { PageBlock, PageCell, ProjectPage, WorkContent, WorkProject } from 
 import type { ContactContent, FooterContent } from "./closing-types";
 import { MAGNET_SCALE, PARTNER_SCALE, type CollaborationsContent } from "./collab-types";
 import { WORLD_ZOOM } from "./lens-world-defaults";
+import { MOTION_LIMITS, safeWebsiteUrl, SECTION_LIMIT, WIDTH_LIMITS, type WebsitePresentation } from "./website-presentation";
 
 /**
  * Zod schemas for everything the dashboard can edit. Each one is annotated with the hand-written contract type
@@ -223,6 +224,55 @@ const cellSchema: z.ZodType<PageCell> = z.lazy(() =>
     below: cellSchema.optional(),
   }),
 );
+/** "Website — Viewport Machine" (src/content/website-presentation.ts). Used by the "website" page block. */
+const percent = z.number().min(0, "Between 0 and 100").max(100, "Between 0 and 100");
+const websiteShotSchema = z.object({
+  src: mediaUrl,
+  alt: z.string().trim().max(300, "Keep the alt text under 300 characters"),
+  width: z.number().int().positive().optional(),
+  height: z.number().int().positive().optional(),
+  fit: z.enum(["cover", "contain"]).optional(),
+  x: percent.optional(),
+  y: percent.optional(),
+});
+const intIn = (what: string, [lo, hi]: readonly [number, number]) => z.number({ error: `${what}: enter a number` }).int(`${what}: whole numbers only`).min(lo, `${what}: at least ${lo}`).max(hi, `${what}: at most ${hi}`);
+const websiteFields = {
+  url: z
+    .string()
+    .trim()
+    .max(500)
+    .refine((v) => v === "" || safeWebsiteUrl(v) !== null, "Use a full address such as https://example.com")
+    .optional(),
+  visitLabel: z.string().trim().max(40, "Keep the button label under 40 characters").optional(),
+  sections: z
+    .array(
+      z.object({
+        id: z.string().regex(/^[a-z0-9-]{1,40}$/, "Invalid section id"),
+        name: required("Section name").max(80, "Keep the name under 80 characters"),
+        note: z.string().trim().max(240, "Keep the annotation under 240 characters").optional(),
+        hidden: z.boolean().optional(),
+        shots: z.object({ desktop: websiteShotSchema.nullable().optional(), tablet: websiteShotSchema.nullable().optional(), mobile: websiteShotSchema.nullable().optional() }),
+      }),
+    )
+    .max(SECTION_LIMIT, `At most ${SECTION_LIMIT} sections`)
+    .refine((l) => new Set(l.map((s) => s.id)).size === l.length, "Each section needs a unique id"),
+  settings: z
+    .object({
+      tablet: z.boolean(),
+      comparison: z.boolean(),
+      widths: z
+        .object({ desktop: intIn("Desktop width", WIDTH_LIMITS.desktop), tablet: intIn("Tablet width", WIDTH_LIMITS.tablet), mobile: intIn("Mobile width", WIDTH_LIMITS.mobile) })
+        .refine((w) => w.desktop > w.tablet && w.tablet > w.mobile, "Desktop must be wider than tablet, and tablet wider than mobile"),
+      motion: z.object({
+        transitionSvh: intIn("Transition distance", MOTION_LIMITS.transitionSvh),
+        holdSvh: intIn("Inspection hold", MOTION_LIMITS.holdSvh),
+        smoothingMs: intIn("Transition smoothing", MOTION_LIMITS.smoothingMs),
+      }),
+    })
+    .optional(),
+};
+export const websitePresentationSchema: z.ZodType<WebsitePresentation> = z.object(websiteFields);
+
 const blockBase = {
   id: z.string().regex(/^b-[a-z0-9]{6,12}$/, "Unknown block"),
   hidden: z.boolean().optional(),
@@ -266,6 +316,7 @@ export const pageBlockSchema: z.ZodType<PageBlock> = z.discriminatedUnion("type"
   z.object({ ...blockBase, type: z.literal("colours"), items: z.array(z.object({ name: text.max(40), hex: color })).max(12) }),
   z.object({ ...blockBase, type: z.literal("credits"), items: z.array(z.object({ role: required("Role").max(600), name: text.max(600).nullable() })).max(200), columns: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional() }),
   z.object({ ...blockBase, type: z.literal("brand"), panel: z.boolean().optional(), swatches: z.boolean().optional(), top: text.max(600).optional(), title: text.max(600).optional(), bottom: text.max(600).optional() }),
+  z.object({ ...blockBase, ...websiteFields, type: z.literal("website") }),
 ]);
 export const projectPageSchema: z.ZodType<ProjectPage> = z.object({
   v: z.literal(2),

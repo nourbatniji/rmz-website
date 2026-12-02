@@ -1,5 +1,6 @@
 import type { ImageRef } from "@/content/types";
 import type { BlockRatio, PageBlock, PageCell, ProjectPage, WorkProject } from "@/content/work-types";
+import { planSequence, resolveSettings } from "@/content/website-presentation";
 import { isPageBlockId } from "./work-blocks";
 import { blockIsEmpty, hiddenSet, resolveLayout, textOf, type BlockId } from "./work-layout";
 
@@ -29,6 +30,7 @@ export function blockRenders(b: PageBlock): boolean {
   if (b.type === "gallery") return b.items.some((c) => !!(c.image?.src || c.video?.src || c.video?.poster));
   if (b.type === "colours") return b.items.some((c) => /^#[0-9a-f]{6}$/i.test(c.hex));
   if (b.type === "brand") return b.panel !== false || b.swatches !== false;
+  if (b.type === "website") return planSequence(b, resolveSettings(b.settings)).steps.length > 0;
   return true;
 }
 

@@ -11,6 +11,7 @@ export const PAGE_TEMPLATES: { id: string; label: string; about: string; categor
   { id: "campaign", label: "Campaign", about: "A big picture, the idea beside a picture, big + small pictures, a row of reels and the credits.", category: "camp", presets: ["title", "facts", "hero", "split", "feature", "reels", "gallery", "credits"] },
   { id: "digital", label: "Digital", about: "Screens in a browser window and a phone, the brief, pairs of pictures and one wide picture.", category: "dig", presets: ["title", "facts", "hero", "section", "screens", "pair", "wide", "credits"] },
   { id: "content", label: "Content and production", about: "Lots of stills: four posts, one wide, three squares, a gallery and the credits.", category: "cont", presets: ["title", "facts", "posts", "wide", "trio", "gallery", "credits"] },
+  { id: "website", label: "Website — Viewport Machine", about: "Title and facts, then the website's screenshots played desktop → tablet → mobile → side by side, a text and the credits.", category: "dig", presets: ["title", "facts", "website", "section", "credits"] },
   { id: "video", label: "Video only", about: "One main video at its own shape, a text and the credits.", category: "cont", presets: ["title", "facts", "video", "section", "credits"] },
 ];
 

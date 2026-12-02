@@ -1,3 +1,4 @@
+import { coerceWebsite } from "@/content/website-presentation";
 import type { ImageRef } from "@/content/types";
 import type { PageBlock, WorkCategory, WorkProject } from "@/content/work-types";
 
@@ -88,6 +89,7 @@ function pageOfBody(v: unknown): WorkProject["page"] {
       for (const k of ["cells", "items"]) if (k in out && !Array.isArray(out[k])) out[k] = [];
       if ((out.type === "row" || out.type === "gallery") && !Array.isArray(out[out.type === "row" ? "cells" : "items"])) out[out.type === "row" ? "cells" : "items"] = [];
       if ((out.type === "facts" || out.type === "colours" || out.type === "credits") && !Array.isArray(out.items)) out.items = [];
+      if (out.type === "website") Object.assign(out, coerceWebsite(out));
       return out as unknown as PageBlock;
     });
   return { v: 2, blocks };

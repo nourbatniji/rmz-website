@@ -132,6 +132,7 @@ export const BLOCK_TYPES: Record<PageBlockType, { label: string; about: string }
   colours: { label: "Colours", about: "Colour panels with name, HEX and RGB." },
   credits: { label: "Credits", about: "Who did what." },
   brand: { label: "Logo panel", about: "A cream panel with the name, beside the palette swatches." },
+  website: { label: "Website — Viewport Machine", about: "Each section's desktop, tablet and mobile screenshots, played as one scroll sequence, with a Visit button." },
 };
 
 const firstWords = (s: string | undefined, n = 6) => (s ?? "").trim().split(/\s+/).slice(0, n).join(" ");
@@ -141,6 +142,7 @@ export function blockTitle(b: PageBlock): string {
   if (b.heading?.trim()) return `${base} · ${b.heading.trim()}`;
   if (b.type === "row") return `${base} · ${spansOf(b.columns).join(" / ")} · ${RATIOS.find((r) => r.value === b.ratio)?.label ?? b.ratio}`;
   if (b.type === "gallery") return `${base} · ${b.items.length} item${b.items.length === 1 ? "" : "s"}`;
+  if (b.type === "website") return `${base} · ${b.sections.length} section${b.sections.length === 1 ? "" : "s"}`;
   if (b.type === "text" || b.type === "split") {
     const w = firstWords(b.display || b.lead || b.body);
     return w ? `${base} · ${w}…` : base;
@@ -167,6 +169,7 @@ export const BLOCK_PRESETS: { id: string; group: string; label: string; about: s
   { id: "video", group: "Pictures", label: "One video", about: "At its own shape", make: () => row("12", "auto", { width: "wide", cells: [{ kind: "video" }] }) },
   { id: "screens", group: "Pictures", label: "Screens", about: "Browser window + phone", make: () => row("8-4", "16:10", { heights: "own", align: "end", cells: [{ device: "browser", ratio: "16:10", label: "Website · desktop" }, { device: "phone", ratio: "9:19" }] }) },
   { id: "gallery", group: "Pictures", label: "Gallery", about: "Many pictures, laid out for you", make: () => ({ type: "gallery", items: [], arrange: "editorial", space: "s" }) as NewBlock },
+  { id: "website", group: "Website", label: "Website — Viewport Machine", about: "Desktop → tablet → mobile → side by side, per section, from your screenshots", make: () => ({ type: "website", space: "m", url: "", visitLabel: "", sections: [] }) as NewBlock },
   { id: "split", group: "Text", label: "Picture + text", about: "4:5 picture beside a heading and text", make: () => ({ type: "split", cell: { kind: "image" }, side: "left", span: 5, ratio: "4:5", heading: "", numbered: true, display: "", items: [] }) as NewBlock },
   { id: "section", group: "Text", label: "Section", about: "Numbered heading + large text", make: () => ({ type: "text", heading: "", numbered: true, headingPlace: "side", lead: "" }) as NewBlock },
   { id: "statement", group: "Text", label: "Statement", about: "One big line, last word in italic", make: () => ({ type: "text", headingPlace: "side", display: "" }) as NewBlock },
@@ -198,6 +201,9 @@ export function emptied(b: PageBlock, id: string): PageBlock {
     case "colours":
     case "credits":
       return { ...base, items: [] };
+    case "website":
+      // The layout (settings) is kept; the address and every screenshot are left out.
+      return { ...base, url: "", sections: [] };
     default:
       return base;
   }

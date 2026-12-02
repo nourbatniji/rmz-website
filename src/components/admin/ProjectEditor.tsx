@@ -88,6 +88,8 @@ export function ProjectEditor({ id, initial: loaded, updatedAt }: Props) {
 
   /** The block being edited: framed in blue in the preview and the only one open in the list. `from` says where it was picked (the preview follows a pick made in the list). */
   const [sel, setSel] = useState<{ id: string | null; from: "page" | "list"; seq: number }>({ id: null, from: "list", seq: 0 });
+  /** Website block: the stage ("<section id>:<desktop|tablet|mobile|compare>") opened for inspection in the preview. */
+  const [websiteFocus, setWebsiteFocus] = useState<string | null>(null);
   const select = (id: string | null, from: "page" | "list" = "list") => setSel((s) => ({ id, from, seq: s.seq + 1 }));
   const reveal = (id: string) => setTimeout(() => document.getElementById(`slot-${id}`)?.scrollIntoView({ block: "nearest", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }), 80);
   /** A click on the page in the preview: edit that block, and if it was a picture, go to its uploader. */
@@ -211,7 +213,7 @@ export function ProjectEditor({ id, initial: loaded, updatedAt }: Props) {
         </Section>
 
         <Section n={2} title="Page" hint="The whole page, top to bottom, as blocks. Edit one block at a time: it is framed in blue here and in the preview.">
-          <PageBuilder body={v.body} onBody={(body) => edit({ ...v, body })} project={preview} errors={errors} onActive={setActiveSlot} flashId={flashSlot} selected={sel.id} onSelect={(id) => select(id)} />
+          <PageBuilder body={v.body} onBody={(body) => edit({ ...v, body })} project={preview} errors={errors} onActive={setActiveSlot} flashId={flashSlot} selected={sel.id} onSelect={(id) => select(id)} websiteFocus={websiteFocus} onWebsiteFocus={setWebsiteFocus} />
         </Section>
 
         <Section n={3} title="Visibility and publishing">
@@ -225,7 +227,7 @@ export function ProjectEditor({ id, initial: loaded, updatedAt }: Props) {
         </Section>
       </div>
       <section aria-label="Live preview" className="hidden min-w-0 xl:sticky xl:top-36 xl:z-10 xl:block xl:self-start">
-        <ProjectLivePane project={preview} highlight={activeSlot} selected={sel.id} follow={sel.from === "list"} selectKey={sel.seq} onSlotClick={pickOnPage} onAction={blockAction} />
+        <ProjectLivePane project={preview} highlight={activeSlot} selected={sel.id} follow={sel.from === "list"} selectKey={sel.seq} onSlotClick={pickOnPage} onAction={blockAction} websiteFocus={websiteFocus} draftId={id} />
       </section>
       </div>
 

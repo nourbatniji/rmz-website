@@ -1,4 +1,5 @@
 import type { ImageRef } from "./types";
+import type { WebsitePresentation } from "./website-presentation";
 
 /**
  * Typed content contract for the Work section (archive + project pages).
@@ -100,6 +101,8 @@ export type PageBlock = BlockBase &
     | { type: "colours"; items: { name: string; hex: string }[] }
     | { type: "credits"; items: { role: string; name: string | null }[]; columns?: 1 | 2 | 3 }
     | { type: "brand"; panel?: boolean; swatches?: boolean; top?: string; /** Missing = the project name. */ title?: string; bottom?: string }
+    /** "Website — Viewport Machine": screenshots per section at desktop / tablet / mobile, played as one scroll sequence (src/content/website-presentation.ts). */
+    | (WebsitePresentation & { type: "website" })
   );
 export type PageBlockType = PageBlock["type"];
 export type ProjectPage = { v: 2; blocks: PageBlock[] };
