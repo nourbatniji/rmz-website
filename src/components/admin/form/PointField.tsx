@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent } from "react";
 import { FieldShell, inputCls } from "./FormFields";
 
@@ -15,7 +15,16 @@ const r3 = (v: number) => Math.round(v * 1000) / 1000;
  */
 export function PointField({ label, help, error, value, onChange, image, zoom, role }: { label: string; help?: string; error?: string; value: Pt | null; onChange: (v: Pt) => void; image: string | null; zoom?: number; role: "target" | "focal" }) {
   const box = useRef<HTMLDivElement>(null);
+  const img = useRef<HTMLImageElement>(null);
   const [nat, setNat] = useState<{ w: number; h: number } | null>(null);
+  // A picture that finished loading before this field was ready (cached, or loaded before hydration) never fires onLoad: read its size here,
+  // otherwise the box stays square and the picture is drawn stretched.
+  useEffect(() => {
+    const el = img.current;
+    if (!el?.complete || !el.naturalWidth) return;
+    const t = window.setTimeout(() => setNat({ w: el.naturalWidth, h: el.naturalHeight }), 0);
+    return () => window.clearTimeout(t);
+  }, [image]);
   const aspect = nat ? nat.w / nat.h : 1;
   const m = nat ? Math.min(nat.w, nat.h) : 1;
   // the window (target) / square crop (focal) as a share of the image width and height
@@ -54,7 +63,7 @@ export function PointField({ label, help, error, value, onChange, image, zoom, r
         >
           {image ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={image} alt="" draggable={false} onLoad={(e) => setNat({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })} className="absolute inset-0 h-full w-full" />
+            <img ref={img} src={image} alt="" draggable={false} onLoad={(e) => setNat({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })} className="absolute inset-0 h-full w-full" />
           ) : (
             <span className="absolute inset-0 grid place-items-center text-xs text-white/50">Add the image first</span>
           )}
