@@ -1,0 +1,62 @@
+/* Compact footer (prefix fc-): cream band, four plain columns, thin bar. Fluid: 4 cols ≥ 1024, 2 cols ≥ 640, 1 col below. */
+.fc-root { background: #f3e8cc; color: #0f0f0e; font-family: var(--font-sans); padding: 48px clamp(20px, 4.4vw, 64px) 0; }
+.fc-root a { color: inherit; text-decoration: none; }
+.fc-root a:focus-visible { outline: 2px solid #d52518; outline-offset: 4px; }
+.fc-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; padding-bottom: 28px; font-weight: 600; font-size: 9px; letter-spacing: 0.16em; text-transform: uppercase; }
+.fc-lab { color: #d52518; }
+.fc-top .fc-up { order: 3; }
+.fc-grid { display: grid; grid-template-columns: 1fr; gap: 36px; padding-bottom: 40px; }
+/* vertical dividers between columns: 90 % of the row height, centred, faint */
+.fc-grid { --fc-gap: 40px; }
+.fc-grid > .fc-col { position: relative; }
+.fc-grid > .fc-col::before { content: ""; position: absolute; top: 10%; height: 80%; left: calc(var(--fc-gap) / -2); width: 1px; background: rgb(15 15 14 / 0.035); }
+.fc-brand { display: flex; flex-direction: column; align-items: flex-start; }
+.fc-lg { display: block; color: #0f0f0e; margin-bottom: 16px; }
+.fc-lg svg { display: block; height: 30px; width: auto; }
+.fc-lead { margin: 0; max-width: 300px; font-weight: 300; font-size: 14px; line-height: 1.55; }
+.fc-mail { margin-top: 22px; font-weight: 600; font-size: 14px; border-bottom: 1px solid #0f0f0e; padding-bottom: 2px; transition: color 0.25s, border-color 0.25s; overflow-wrap: anywhere; }
+.fc-mail:hover, .fc-mail:focus-visible { color: #d52518; border-color: #d52518; }
+.fc-k { margin: 0 0 10px; font-weight: 600; font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: #d52518; }
+.fc-lk, .fc-sv { display: block; font-size: 14px; line-height: 2; transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), color 0.25s; }
+.fc-lk { font-weight: 600; }
+.fc-sv { font-weight: 300; }
+.fc-lk:hover, .fc-lk:focus-visible, .fc-sv:hover { transform: translateX(8px); color: #d52518; }
+.fc-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 18px 0 22px; border-top: 1px solid rgb(15 15 14 / 0.18); }
+.fc-bar p { margin: 0; font-weight: 600; font-size: 9px; letter-spacing: 0.16em; text-transform: uppercase; opacity: 0.75; }
+.fc-up { border: 1px solid #0f0f0e; border-radius: 999px; padding: 6px 14px; font-weight: 600; font-size: 9px; letter-spacing: 0.16em; text-transform: uppercase; transition: background 0.25s, border-color 0.25s; }
+.fc-up:hover, .fc-up:focus-visible { background: #ffca26; border-color: #ffca26; }
+
+/* phones: one compact column that fits in about one screen (was ~680 px at 375 × 667; now ~560). Usual mobile-footer practice: short and scannable,
+   headed groups, links as wrapped rows with tap targets of ~44 px instead of tall one-per-line lists, the small print kept small. */
+@media (max-width: 639px) {
+  .fc-root { padding-top: 28px; }
+  .fc-top { padding-bottom: 18px; }
+  .fc-grid { grid-template-columns: 1fr; gap: 20px; padding-bottom: 20px; --fc-gap: 0px; }
+  .fc-grid > .fc-col::before { display: none; }
+  .fc-lg { margin-bottom: 12px; }
+  .fc-lg svg { height: 24px; }
+  .fc-lead { max-width: none; line-height: 1.5; }
+  .fc-mail { margin-top: 12px; }
+  .fc-k { margin-bottom: 2px; }
+  /* Explore + Elsewhere: links in wrapped rows, each a 44 px tap target */
+  .fc-grid > nav.fc-col, .fc-els { display: flex; flex-wrap: wrap; column-gap: 20px; }
+  .fc-grid > nav.fc-col .fc-k, .fc-els .fc-k { flex-basis: 100%; }
+  .fc-grid > nav.fc-col .fc-lk, .fc-els .fc-lk { display: inline-flex; align-items: center; min-height: 44px; line-height: 1.2; }
+  /* What we do (plain text, not links): one flowing line, dot-separated */
+  .fc-grid > .fc-col:not(nav):not(.fc-els) .fc-k { margin-bottom: 6px; }
+  .fc-grid > .fc-col:not(nav):not(.fc-els) .fc-sv { display: inline; line-height: 1.7; white-space: nowrap; }
+  .fc-grid > .fc-col:not(nav):not(.fc-els) .fc-sv:not(:last-child)::after { content: " · "; white-space: normal; opacity: 0.5; } /* the line may wrap after each dot, never inside a service */
+  .fc-grid > * { min-width: 0; }
+  .fc-bar { padding: 14px 0 16px; }
+}
+/* tablets */
+@media (min-width: 640px) and (max-width: 1023px) {
+  .fc-grid { grid-template-columns: 1fr 1fr 1fr; gap: 36px 28px; --fc-gap: 28px; }
+  .fc-grid > nav.fc-col::before { display: none; }
+  .fc-brand { grid-column: 1 / -1; }
+}
+/* desktop */
+@media (min-width: 1024px) {
+  .fc-grid { grid-template-columns: 1.3fr 1fr 1fr 1fr; gap: 40px; --fc-gap: 40px; }
+}
+@media (prefers-reduced-motion: reduce) { .fc-root * { transition: none !important; } }

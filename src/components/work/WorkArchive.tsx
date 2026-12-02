@@ -1,14 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent } from "react";
 import type { WorkContent, WorkProject } from "@/content/work-types";
 import { pointerOverCards } from "@/lib/use-pinned-skip";
-import { mostlyVisible, useWheelSteps } from "@/lib/use-wheel-steps";
+import { useWheelSteps } from "@/lib/use-wheel-steps";
 import { useMedia } from "@/lib/use-media";
-import { artBackground } from "./art";
 import "./work.css";
 
 /**
@@ -20,7 +19,10 @@ import "./work.css";
  * Reduced motion / no JS: static stage, controls step it directly. See docs/work-section.md.
  */
 
-export type ArchiveProject = Pick<WorkProject, "slug" | "number" | "name" | "category" | "discipline" | "year" | "client" | "services" | "palette" | "image">;
+export type ArchiveProject = Pick<WorkProject, "slug" | "number" | "name" | "category" | "discipline" | "year" | "client" | "services" | "palette" | "image" | "coverFocus">;
+
+/** CSS object-position for a cover's focal point (missing = the centre, as before). */
+const focusOf = (f: ArchiveProject["coverFocus"]) => (f ? `${Math.round(f.x * 1000) / 10}% ${Math.round(f.y * 1000) / 10}%` : undefined);
 
 type Props = {
   label: string;
@@ -35,12 +37,14 @@ type Props = {
 };
 
 const OPEN_MS = 520;
+const ALIGN_TOL = 6; // px of slack when judging alignment (sub-pixel scroll positions, rounding)
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const two = (v: number) => String(v).padStart(2, "0");
 
 export function WorkArchive({ label, headingLead, headingEmphasis, intro, categories, emptyTitle, emptyBody, contact, projects: all }: Props) {
   const router = useRouter();
+  const pathname = usePathname();
   const [filter, setFilter] = useState<"all" | WorkProject["category"]>("all");
   const projects = filter === "all" ? all : all.filter((p) => p.category === filter);
   const n = projects.length;
@@ -54,27 +58,74 @@ export function WorkArchive({ label, headingLead, headingEmphasis, intro, catego
   const swiped = useRef(false);
   const reduced = useMedia("(prefers-reduced-motion: reduce)", true); // server / no-JS = unpinned
   const live = !reduced && n > 1;
+  const narrow = useMedia("(max-width: 1023px)", false);
+  // Phone / tablet: the section is ordinary page flow (no pinning, the scroll never moves the cards). The cards move by a finger swipe or the arrows, one
+  // project per swipe, and once — the first time the stage comes into view — they swipe on their own to the next project, to show they can. Desktop: the
+  // cards step only while the pointer is over them.
+  const swipeMode = live && narrow;
+  const rootRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const pinRef = useRef<HTMLDivElement>(null); // the stage
   const boxRef = useRef<HTMLDivElement>(null); // the scaled artboard
+  const autoDone = useRef(false); // phone / tablet: the one automatic swipe has happened (or the visitor moved the cards first)
 
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
-  // The cards take the wheel only while the pointer is on them (and the section is on screen); everywhere else the page scrolls normally.
+  // Coming back to the home page (browser Back, router cache / bfcache restore) must show the whole collection again:
+  // the "opening a project" state (focused card pushed forward, the others faded out) never outlives the navigation.
+  useEffect(() => {
+    const reset = () => { if (timer.current) { clearTimeout(timer.current); timer.current = null; } setOpening(false); };
+    reset();
+    const onShow = () => reset();
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, [pathname]);
+
+  // The cards take the wheel only while (a) the pointer is on them and (b) the stage is ALIGNED: its top sits on the bottom edge of the fixed header,
+  // and the heading, filters, focused card with its caption and the controls are all fully inside the usable viewport (measured live, every time).
+  // Before that — approaching from above or below — the wheel is never touched and the page simply scrolls.
+  const hhRef = useRef(92); // measured bottom edge of the fixed header
+  const aligned = useCallback(() => {
+    const tr = trackRef.current, pin = pinRef.current;
+    if (!tr || !pin) return false;
+    const hh = hhRef.current;
+    const vh = window.innerHeight;
+    const r = pin.getBoundingClientRect();
+    // seated = the stage sits on the header edge (a little slack) and ends inside the viewport; the cards are never judged piece by piece,
+    // so a short laptop screen or a taller header can never leave the wheel dead while the pointer is on the cards
+    return Math.abs(r.top - hh) <= ALIGN_TOL * 3 && r.bottom <= vh + ALIGN_TOL * 6;
+  }, []);
   const overCards = useCallback(
     (e: WheelEvent) => {
       const tr = trackRef.current;
-      if (!tr) return false;
-      return mostlyVisible(pinRef.current) && pointerOverCards(e, tr.querySelectorAll<HTMLElement>(".wk-bs"), tr.querySelector<HTMLElement>(".wk-ctl"), 24, tr.querySelector<HTMLElement>(".wk-stage"));
+      if (!tr || !aligned()) return false;
+      return pointerOverCards(e, tr.querySelectorAll<HTMLElement>(".wk-bs"), tr.querySelector<HTMLElement>(".wk-ctl"), 24, tr.querySelector<HTMLElement>(".wk-stage"));
     },
-    [],
+    [aligned],
   );
 
-  // Fit the artboard to the stage (uniform scale, never stretched).
+  // Fit the artboard to the stage (uniform scale, never stretched) and keep the stage's seat in step with the real header height.
+  // Re-measured on resize, when the header changes size and when web fonts finish loading.
   useEffect(() => {
-    const pin = pinRef.current, box = boxRef.current;
-    if (!pin || !box) return;
+    const pin = pinRef.current, box = boxRef.current, root = rootRef.current;
+    if (!pin || !box || !root) return;
+    const header = document.querySelector("header");
     const fit = () => {
+      const css = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--header-h")) || 92;
+      const hh = Math.max(css, header ? header.getBoundingClientRect().bottom : 0); // never let the stage sit under a taller-than-expected header
+      hhRef.current = hh;
+      root.style.setProperty("--wk-hh", `${hh}px`);
+      if (window.matchMedia("(max-width: 1023px)").matches) {
+        // Phone / tablet: the artboard is 672 high and as wide as the screen needs (never a narrow strip centred on a wide screen), so everything starts at the page gutter.
+        const sc = clamp(Math.min(pin.clientHeight / 672, pin.clientWidth / 390), 0.75, 1.4); // never narrower than the 390 px artboard the controls were drawn for
+        const bw = pin.clientWidth / sc;
+        box.style.width = `${bw.toFixed(2)}px`;
+        root.style.setProperty("--wk-sc", sc.toFixed(5));
+        root.style.setProperty("--wk-bw", `${bw.toFixed(2)}px`);
+        box.style.transform = `translate(0px, ${((pin.clientHeight - 672 * sc) / 2).toFixed(2)}px) scale(${sc.toFixed(5)})`;
+        return;
+      }
+      box.style.width = "";
       const sc = Math.min(pin.clientWidth / box.offsetWidth, pin.clientHeight / box.offsetHeight, 1.25);
       const x = (pin.clientWidth - box.offsetWidth * sc) / 2;
       const y = (pin.clientHeight - box.offsetHeight * sc) / 2;
@@ -83,9 +134,13 @@ export function WorkArchive({ label, headingLead, headingEmphasis, intro, catego
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(pin);
+    if (header) ro.observe(header);
     window.addEventListener("resize", fit);
-    return () => { ro.disconnect(); window.removeEventListener("resize", fit); };
-  }, [n]);
+    const fonts = document.fonts;
+    fonts?.ready.then(fit);
+    fonts?.addEventListener?.("loadingdone", fit);
+    return () => { ro.disconnect(); window.removeEventListener("resize", fit); fonts?.removeEventListener?.("loadingdone", fit); };
+  }, [n, narrow]);
 
   // Position animation: one eased glide (≈0.65 s per project) from the current position to the target project.
   const targetRef = useRef(0);
@@ -111,13 +166,76 @@ export function WorkArchive({ label, headingLead, headingEmphasis, intro, catego
     const to = clamp(j, 0, n - 1);
     targetRef.current = to;
     if (!live) { apply(to); return; }
+    autoDone.current = true;
     animateTo(to);
   };
   const step = (k: number) => goTo(targetRef.current + k);
 
+  // Phone / tablet: one automatic swipe (01 → 02) the first time most of the stage is on screen, then the cards wait for a finger or the arrows.
+  useEffect(() => {
+    if (!swipeMode || opening || n < 2 || autoDone.current) return;
+    const pin = pinRef.current;
+    if (!pin) return;
+    let t = 0;
+    const io = new IntersectionObserver(
+      (entries) => {
+        window.clearTimeout(t);
+        if (!entries[entries.length - 1].isIntersecting || autoDone.current) return;
+        t = window.setTimeout(() => {
+          if (autoDone.current || targetRef.current !== 0) return;
+          autoDone.current = true;
+          targetRef.current = 1;
+          animateTo(1);
+          io.disconnect();
+        }, 600);
+      },
+      { threshold: 0.6 },
+    );
+    io.observe(pin);
+    return () => { io.disconnect(); window.clearTimeout(t); };
+  }, [swipeMode, opening, n, animateTo]);
+
+  // Desktop: with the pointer over the cards, a scroll that arrives at the section (from above or below) must not carry the section past before the cards can be used.
+  // While the stage is still approaching its seat (or has just been scrolled a little past the end of the dwell going back up), the wheel is taken and the page glides the
+  // last bit into place; the momentum of that gesture is swallowed, and the next gesture steps the cards.
+  useEffect(() => {
+    if (!live || narrow || opening) return;
+    let until = 0;
+    let raf = 0;
+    const glide = (to: number) => {
+      window.cancelAnimationFrame(raf);
+      const from = window.scrollY, t0 = performance.now(), dur = 420;
+      const f = (now: number) => {
+        const t = Math.min(1, (now - t0) / dur);
+        window.scrollTo(0, from + (to - from) * ease(t));
+        if (t < 1) raf = window.requestAnimationFrame(f);
+      };
+      raf = window.requestAnimationFrame(f);
+    };
+    const onWheel = (e: WheelEvent) => {
+      const tr = trackRef.current, pin = pinRef.current;
+      if (!tr || !pin || e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      if (!pointerOverCards(e, tr.querySelectorAll<HTMLElement>(".wk-bs"), tr.querySelector<HTMLElement>(".wk-ctl"), 24, tr.querySelector<HTMLElement>(".wk-stage"))) return;
+      const now = performance.now();
+      if (now < until) { e.preventDefault(); until = now + 200; return; } // the rest of the gesture that was just caught
+      const hh = hhRef.current, vh = window.innerHeight, top = pin.getBoundingClientRect().top;
+      const down = e.deltaY > 0;
+      let to: number | null = null;
+      if (down && top > hh + 4 && top < hh + vh * 0.6) to = window.scrollY + tr.getBoundingClientRect().top - hh;
+      else if (!down && top < hh - 4 && top > hh - vh * 0.7 && tr.getBoundingClientRect().bottom > hh + 4) to = window.scrollY + tr.getBoundingClientRect().top - hh + Math.max(0, tr.offsetHeight - pin.offsetHeight);
+      if (to === null) return;
+      e.preventDefault();
+      until = now + 650;
+      glide(to);
+    };
+    window.addEventListener("wheel", onWheel, { passive: false });
+    return () => { window.removeEventListener("wheel", onWheel); window.cancelAnimationFrame(raf); };
+  }, [live, narrow, opening]);
+
   useWheelSteps({
-    active: live && !opening,
+    active: live && !narrow && !opening,
     over: overCards,
+    settle: true,
     canStep: (dir) => (dir > 0 ? targetRef.current < n - 1 : targetRef.current > 0),
     step: (dir) => goTo(targetRef.current + dir),
   });
@@ -157,9 +275,9 @@ export function WorkArchive({ label, headingLead, headingEmphasis, intro, catego
   const fo = projects[focus];
 
   return (
-    <div className="wk">
-      <section id="work-archive" className="wk-in" aria-label="Selected work">
-        <div ref={trackRef} className="wk-track">
+    <div ref={rootRef} className="wk">
+      <section id="work" className="wk-in" aria-label="Selected work">
+        <div ref={trackRef} className="wk-track" style={{ "--wk-n": n } as CSSProperties}>
           <div ref={pinRef} className="wk-pin">
             <div ref={boxRef} className="wk-box">
             <div className="wk-head">
@@ -170,7 +288,12 @@ export function WorkArchive({ label, headingLead, headingEmphasis, intro, catego
                     {headingLead} <span className="t-italic wk-y" style={{ fontSize: "1.05em" }}>{headingEmphasis}</span>
                   </h2>
                 </div>
-                <p className="t-body wk-nl wk-intro">{intro}</p>
+                <div className="wk-side">
+                  <p className="t-body wk-nl wk-intro">{intro}</p>
+                  <Link href="/work" className="t-meta wk-all">
+                    View all work <span aria-hidden="true">↗</span>
+                  </Link>
+                </div>
               </div>
               <div role="group" aria-label="Filter by category" className="wk-chips">
                 {categories.map((c) => (
@@ -237,7 +360,14 @@ export function WorkArchive({ label, headingLead, headingEmphasis, intro, catego
                       aria-hidden={isF ? undefined : true}
                       aria-label={`Open project ${p.number} ${p.name}`}
                     >
-                      <div className="bimg wk-ph" style={{ background: artBackground(p.palette, j, 0) }} />
+                      {p.image ? (
+                        <div className="bimg wk-ph real">
+                          {/* eslint-disable-next-line @next/next/no-img-element -- fixed-ratio card frame */}
+                          <img src={p.image.src} alt="" loading="lazy" decoding="async" style={{ objectPosition: focusOf(p.coverFocus) }} />
+                        </div>
+                      ) : (
+                        <div className="bimg wk-ph flat" />
+                      )}
                       <div className="bcap">
                         <span className="t-display" style={{ fontSize: 18 }}>
                           <span className="wk-y" style={{ fontSize: 11, letterSpacing: "0.1em", marginRight: 8 }}>{p.number}</span>

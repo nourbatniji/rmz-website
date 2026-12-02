@@ -1,7 +1,15 @@
-import type { HeroBanner, HomepageContent } from "../types";
+import type { HeroBanner, HomepageContent, LensServiceItem } from "../types";
+import { CALIBRATION_OVERVIEW, CALIBRATION_VIEWS } from "../lens-world-defaults";
 
 /**
- * Banner 1: 25 delivered PNG frames (1478 × 622) of a woman surrounded by golden fish and red grass, converted to WebP
+ * Banner 1 (hero): 50 frames (2880 × 1800 WebP, public/media/hero/rabbit/frame_001.webp … frame_050.webp) of a rabbit magician pulling a man's head from a top hat in a red room.
+ * Frame 001 is also the poster, so it is shown as soon as the banner appears (and is the image inside the opening animation's word).
+ */
+const rabbitSequence: HeroBanner["sequence"] = { pattern: "/media/hero/rabbit/frame_{n}.webp", frameCount: 50, startAt: 1, digits: 3 };
+const rabbitPoster = "/media/hero/rabbit/frame_001.webp";
+
+/**
+ * Banner 2 (hero): 25 delivered PNG frames (1478 × 622) of a woman surrounded by golden fish and red grass, converted to WebP
  * (public/media/hero/identity/frame-01.webp … frame-25.webp). Frame 01 is also the poster, so it is shown as soon as the banner appears.
  */
 const identitySequence: HeroBanner["sequence"] = {
@@ -34,32 +42,41 @@ export const devHomepageContent: HomepageContent = {
     intro:
       "Rebel Mind Zone builds brand identities, campaigns and digital experiences. Scroll to move the picture. Turn the wall to see each face.",
     scrollHint: "Scroll to move the picture",
+    tagline: "Strategy, identity, campaigns & digital experiences.",
+    ctaLabel: "Explore our work",
+    ctaHref: "#work",
     // DEV SEQUENCES (public/media/dev/hero) — labelled, not final art. Each banner has its own
-    // frame count on purpose (50 / 36 / 64) to prove per-banner mapping. Replace with delivered frames.
+    // frame count on purpose (rabbit 50 / fish 25 / 64) to prove per-banner mapping. Replace with delivered frames.
     banners: [
       {
         id: "identity",
         number: "01",
         label: "Identity",
+        phraseLead: "A DIFFERENT",
+        phraseEmphasis: "perspective.",
         accent: "#FFCA26",
         description:
-          "Banner 1, Identity: a woman in a cream dress stands among golden fish and red grass; the scene moves as you scroll.",
-        poster: { src: identityPoster, alt: "", width: 1478, height: 622 },
-        sequence: identitySequence,
+          "Banner 1, Identity: a rabbit in a tuxedo stands in a red room and lifts a top hat from a small table; the scene moves as you scroll.",
+        poster: { src: rabbitPoster, alt: "", width: 2880, height: 1800 },
+        sequence: rabbitSequence,
       },
       {
         id: "campaign",
         number: "02",
         label: "Campaign",
+        phraseLead: "IMPOSSIBLE",
+        phraseEmphasis: "to ignore.",
         accent: "#F86015",
-        description: "Banner 2, Campaign: a scene that plays forward and backward as you scroll the page.",
-        poster: { src: "/media/dev/hero/banner-2/poster.webp", alt: "", width: 1600, height: 1000 },
-        sequence: { pattern: "/media/dev/hero/banner-2/{n}.webp", frameCount: 36, startAt: 1, digits: 3 },
+        description: "Banner 2, Campaign: a woman in a cream dress stands among golden fish and red grass; the scene moves as you scroll.",
+        poster: { src: identityPoster, alt: "", width: 1478, height: 622 },
+        sequence: identitySequence,
       },
       {
         id: "digital",
         number: "03",
         label: "Digital",
+        phraseLead: "BEYOND THE",
+        phraseEmphasis: "expected.",
         accent: "#9ACC42",
         description: "Banner 3, Digital: a scene that plays forward and backward as you scroll the page.",
         poster: { src: "/media/dev/hero/banner-3/poster.webp", alt: "", width: 1600, height: 1000 },
@@ -111,7 +128,7 @@ export const devHomepageContent: HomepageContent = {
     hintDesktop: "click or drag the ring · use ↑ ↓ on the list",
     hintMobile: "drag the ring or swipe the lens",
     initialSelectedId: "content-production",
-    items: [
+    items: ([
       { serviceId: "branding", focal: "24mm", ringMark: "24", scene: "detail", href: null, copyStatus: "provisional",
         description: "Identity, naming and the visual system a brand lives in, built to work wherever it appears.",
         details: ["Naming and verbal identity", "Logo and visual system", "Guidelines and toolkit"] },
@@ -133,8 +150,10 @@ export const devHomepageContent: HomepageContent = {
       { serviceId: "web-experiences", focal: "Tele", ringMark: "TELE", scene: "devices", href: null, copyStatus: "provisional",
         description: "Websites and interactive work, designed and built for the screen they will be seen on.",
         details: ["Websites", "Interactive features", "UX and UI design"] },
-    ],
-    // MISSING: nine scene images (canvas assets are not exportable). Set any slot to { src, alt: "", width, height }.
+    ] as LensServiceItem[]).map((it) => ({ ...it, world: CALIBRATION_VIEWS[it.serviceId] })),
+    // Shared-world imagery: ONE overview + a dedicated image per service (TEMPORARY calibration artwork, see lens-world-defaults.ts).
+    overview: CALIBRATION_OVERVIEW,
+    // Legacy nine scene slots (no longer drawn); kept so older saved content stays valid.
     images: { a: null, b: null, c: null, d: null, e: null, f: null, g: null, h: null, i: null },
   },
   // Minds: the people behind the work (NOT services). No approved names, roles, biographies or portraits exist yet, so all
@@ -157,33 +176,42 @@ export const devHomepageContent: HomepageContent = {
       };
     }),
   },
-  // Featured work focus (canvas board "HOME - ABOUT SECTION" — titled About, designed as selected work). The six project names, categories
-  // and colours are the canvas's DEMO entries, and every description is a placeholder: no verified case summaries or images exist yet.
-  // See docs/featured-work-section.md.
+  // About: three steps told with the delivered photographs. Copy is taken from existing studio wording (footer "Studio" text, the statement phrase,
+  // the approved service names) and is PROVISIONAL until the studio approves it. Reuses the `featured` section shape so the admin editor keeps working
+  // (name = title, category = kicker, description = text). See docs/about-scrubber.md.
   featured: {
-    label: "Selected work",
-    items: (
-      [
-        ["Arid", "Brand identity", "#F86015"],
-        ["Drift", "Campaign", "#FFCA26"],
-        ["Tidepool", "Digital experience", "#9ACC42"],
-        ["Rouge", "Campaign", "#D52518"],
-        ["Blush", "Content & production", "#E8402F"],
-        ["Bloom", "Brand identity", "#971409"],
-      ] as const
-    ).map(([name, category, color], i) => {
-      const n = String(i + 1).padStart(2, "0");
-      return {
-        id: `work-${n}`,
-        number: n,
-        name,
-        category,
-        description: `Placeholder for ${name}: two or three sentences on the brief, the idea and the result will go here once the verified case summary is supplied.`,
-        copyStatus: "placeholder" as const,
-        image: null,
-        imagePosition: "50% 50%",
-        placeholderColor: color,
-      };
-    }),
+    label: "About",
+    items: [
+      {
+        id: "about-01",
+        number: "01",
+        name: "Who we are",
+        category: "Rebel Mind Zone · Cairo, Egypt",
+        description: "A creative identity house in Cairo, Egypt. We make brands, campaigns, content and digital work for people who refuse to blend in.",
+        image: { src: "/media/featured/work-01-arid.webp", alt: "Portrait of a woman in red lipstick and red bead earrings among prickly-pear cactus pads", width: 900, height: 1200 },
+        imagePosition: "50% 28%",
+        placeholderColor: "#F86015",
+      },
+      {
+        id: "about-02",
+        number: "02",
+        name: "How we think",
+        category: "Our point of view",
+        description: "RMZ, when expectations are broken, rewritten, exceeded or challenged. That is where our ideas start, and where we like to finish.",
+        image: { src: "/media/featured/work-02-drift.webp", alt: "A woman in a black feather collar looking through a magnifying glass against a red gradient", width: 900, height: 1200 },
+        imagePosition: "50% 36%",
+        placeholderColor: "#FFCA26",
+      },
+      {
+        id: "about-03",
+        number: "03",
+        name: "What we make",
+        category: "Seven services, one studio",
+        description: "Branding, creative strategy, content production, social media, design, paid media and web experiences, planned together so the work holds up everywhere.",
+        image: { src: "/media/featured/work-03-tidepool.webp", alt: "A woman in a red coat surfing a wave while carrying a green suitcase", width: 900, height: 1200 },
+        imagePosition: "50% 38%",
+        placeholderColor: "#9ACC42",
+      },
+    ].map((it) => ({ ...it, copyStatus: "placeholder" as const })),
   },
 };

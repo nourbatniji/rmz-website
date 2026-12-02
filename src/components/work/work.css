@@ -6,39 +6,56 @@
 .wk-top { padding-top: calc(var(--header-h) + 20px); }
 .wk-px { padding-left: var(--gutter); padding-right: var(--gutter); }
 .wk-g12 { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 24px; }
-.wk-y { color: var(--color-yellow); }
+.wk-y { color: var(--color-red); }
 .wk-sec { padding-top: 120px; }
+/* The brief is a single line under the project facts (or the main image): it sits closer to them than the other sections do. */
+.wk-sec.wk-brief { padding-top: 64px; }
 .wk-nm { font-size: 12px; margin: 0; }
 .wk-nm.s { font-size: 10px; }
-.wk-nl { font-size: 18px; margin: 0; }
+.wk-nl { font-size: 16px; margin: 0; }
 .wk-nk { margin: 0; line-height: 0.88; }
-.wk-stmt { font-weight: 300; font-size: clamp(26px, 3.3cqw, 48px); line-height: 1.2; letter-spacing: -0.01em; margin: 0; }
+/* Project title, on one line. --wk-tem is the title's width in em (set by FitTitle); the title's column is 8 of the 12
+   (100cqw is the page: minus the two gutters and 11 gaps of 24px, two thirds of that, plus its own 7 gaps). FitTitle
+   checks the drawn width and shrinks the title further if a browser draws it wider. */
+.wk-title { white-space: nowrap; font-size: min(clamp(48px, 8cqw, 128px), calc(((100cqw - 2 * var(--gutter) - 264px) * 2 / 3 + 168px) / var(--wk-tem, 8))); }
+/* The summary beside the title was deleted: the title gets the whole row. A long name keeps the usual size and wraps onto balanced lines instead of shrinking. */
+@media (min-width: 1024px) { .wk-title.wk-title-full { font-size: min(clamp(48px, 8cqw, 128px), calc((100cqw - 2 * var(--gutter)) / var(--wk-tem, 8))); } }
+.wk-title.wk-title-wrap { white-space: normal; text-wrap: balance; font-size: min(clamp(48px, 8cqw, 128px), calc((100cqw - 2 * var(--gutter)) / var(--wk-wem, 8))); }
+.wk-stmt { font-weight: 300; font-size: clamp(22px, 2.6cqw, 38px); line-height: 1.2; letter-spacing: -0.01em; margin: 0; }
 .wk-rule { border-top: 1px solid rgb(243 232 204 / 0.25); }
 
 /* placeholder / image frame */
 .wk-ph { position: relative; overflow: hidden; }
 .wk-ph::after { content: "Demo · image pending"; position: absolute; left: 10px; bottom: 10px; background: var(--color-cream); color: var(--color-ink); font-weight: 600; font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase; padding: 3px 6px; }
-.wk-ph.nolab::after, .wk-ph.real::after { display: none; }
+.wk-ph.nolab::after, .wk-ph.real::after, .wk-ph.flat::after { display: none; }
+/* Empty picture slot: a plain flat frame, no generated art. */
+.wk-ph.flat { background: rgb(243 232 204 / 0.07); box-shadow: inset 0 0 0 1px rgb(243 232 204 / 0.14); }
 .wk-ph img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 
-.wk-cta { display: inline-flex; align-items: center; justify-content: center; height: 44px; padding: 0 22px; background: var(--color-yellow); color: var(--color-ink) !important; font-weight: 800; font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; border: 0; cursor: pointer; transition: background 0.2s; }
-.wk-cta:hover { background: var(--color-orange); }
+.wk-cta { display: inline-flex; align-items: center; justify-content: center; height: 44px; padding: 0 22px; background: var(--color-red); color: var(--color-cream) !important; font-weight: 800; font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; border: 0; cursor: pointer; transition: background 0.2s; }
+.wk-cta:hover { background: var(--color-coral); }
 .wk-chip { height: 44px; padding: 0 18px; border: 1px solid rgb(243 232 204 / 0.5); background: transparent; color: var(--color-cream); font: 600 12px var(--font-sans); letter-spacing: 0.14em; text-transform: uppercase; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
-.wk-chip:hover { border-color: var(--color-yellow); color: var(--color-yellow); }
+.wk-chip:hover { border-color: var(--color-red); color: var(--color-red); }
 .wk-chip[aria-pressed="true"] { background: var(--color-cream); color: var(--color-ink); border-color: var(--color-cream); }
 .wk-chip i { font-style: normal; opacity: 0.7; font-size: 11px; }
 .wk-arr { width: 64px; height: 64px; flex: none; border: 1px solid var(--color-cream); background: transparent; color: var(--color-cream); font-size: 24px; cursor: pointer; transition: background 0.2s, color 0.2s; }
-.wk-arr:hover { background: var(--color-yellow); color: var(--color-ink); border-color: var(--color-yellow); }
+.wk-arr:hover { background: var(--color-red); color: var(--color-cream); border-color: var(--color-red); }
 
 /* ── Archive: pinned, scaled artboard + perspective stage ─────────────────
    Same model as the featured-work focus: a 1440×900 (mobile 390×672) artboard is scaled uniformly to fit the sticky stage;
    native scroll through the reserved track (stage + (n−1) × step) moves the position. */
-.wk-pin { position: relative; height: calc(100svh - var(--header-h)); overflow: hidden; background: var(--color-ink); }
+.wk-pin { position: relative; height: calc(100svh - var(--wk-hh, var(--header-h))); overflow: hidden; background: var(--color-ink); }
 .wk-box { position: absolute; left: 0; top: 0; width: 1440px; height: 900px; transform-origin: 0 0; }
 .wk-head { position: absolute; left: 64px; right: 64px; top: 49px; }
 .wk-headrow { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; }
 .wk-h2 { font-size: 112px; }
 .wk-intro { max-width: 340px; font-size: 16px; margin: 0; }
+/* "View all work ↗" (to /work): under the intro on desktop; alone at the right of the heading on phones, where the intro is hidden. */
+.wk-side { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
+.wk-all { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; margin-bottom: -12px; font-size: 12px; color: var(--color-cream); text-decoration: none; }
+.wk-all span { transition: transform 0.25s var(--ease-out-soft); }
+.wk-all:hover, .wk-all:focus-visible { text-decoration: underline; text-decoration-color: var(--color-red); text-decoration-thickness: 1px; text-underline-offset: 6px; }
+.wk-all:hover span, .wk-all:focus-visible span { transform: translate(2px, -2px); }
 .wk-chips { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
 .wk-empty { position: absolute; left: 64px; right: 64px; top: 320px; }
 .wk-stage { position: absolute; left: -240px; width: 1920px; top: 274px; height: 626px; perspective: 1700px; perspective-origin: 50% 38%; --cx: 50%; --ty: 18px; --cw: 740px; --dx: 490px; overflow: hidden; touch-action: pan-y; }
@@ -57,6 +74,21 @@
 .wk-arr:disabled { opacity: 0.35; cursor: default; pointer-events: none; }
 .wk-vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
+/* ≥ 1024 on tall screens (iPad Pro portrait 1024–1032 × 1366–1376, iPad Pro landscape, 5:4 monitors): the stage is never taller than the
+   1440 × 900 artboard scaled to the width (900 / 1440 = 62.5vw), so the artboard fills it instead of floating in ~320 px of empty black above
+   and below. Landscape desktops (16:10 and wider) are unchanged: there 100svh minus the header is the smaller of the two. */
+@media (min-width: 1024px) {
+  .wk-pin { height: min(calc(100svh - var(--wk-hh, var(--header-h))), 62.5vw); }
+}
+
+/* Mouse / trackpad desktop: a dwell seats the stage below the header (sticky) so the aligned state lasts long enough to be used — a fraction of
+   one screen, not a pinned scroll track. Nothing is captured or snapped: the page scrolls through it normally; card stepping happens only while the
+   pointer is over the project items (the cards, their caption and the controls) — gated in JS (WorkArchive). */
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .wk-track { height: calc(min(calc(100svh - var(--wk-hh, var(--header-h))), 62.5vw) + min(40svh, 360px)); } /* a sticky element can only travel inside its container's content box, so the dwell is height, not padding; the stage height matches .wk-pin (capped below) */
+  .wk-pin { position: sticky; top: var(--wk-hh, var(--header-h)); }
+}
+
 /* ── Project page ─────────────────────────────────────────────────────── */
 @keyframes wk-rise { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
 @keyframes wk-clip { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
@@ -68,29 +100,54 @@
     .wk-rv { animation: wk-rise linear both; animation-timeline: view(); animation-range: entry 0% entry 40%; }
   }
 }
-.wk-back { display: inline-flex; align-items: center; min-height: 44px; border-bottom: 2px solid var(--color-yellow); }
+.wk-back { display: inline-flex; align-items: center; min-height: 44px; border-bottom: 2px solid var(--color-red); }
 .wk-meta { border-top: 1px solid rgb(243 232 204 / 0.3); padding-top: 12px; }
 .wk-list > div { display: flex; gap: 20px; align-items: baseline; border-top: 1px solid rgb(243 232 204 / 0.25); padding: 16px 0; }
 .wk-list > div > span:first-child { color: var(--color-orange); width: 40px; flex: none; }
-.wk-list > div > span:last-child { font-weight: 300; font-size: 20px; line-height: 1.5; }
+.wk-list > div > span:last-child { font-weight: 300; font-size: 18px; line-height: 1.5; }
+/* Colours block: a compact strip, one panel per colour (name, HEX, RGB); two per row on phones and tablets. */
+.wk-cols { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); height: 200px; }
+.wk-col { min-width: 0; padding: 14px 14px 12px; display: flex; flex-direction: column; justify-content: space-between; }
+.wk-col-n { margin: 0; font-size: 22px; line-height: 1.05; overflow-wrap: anywhere; }
+.wk-col-v { line-height: 1.6; }
 .wk-sw { padding: 12px; min-height: 180px; display: flex; flex-direction: column; justify-content: flex-end; font-weight: 600; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; }
 .wk-film { position: relative; aspect-ratio: 16 / 9; background: #0b0b0a; border: 1px solid rgb(243 232 204 / 0.4); display: flex; align-items: center; justify-content: center; }
-.wk-play { width: 88px; height: 88px; border-radius: 50%; background: var(--color-yellow); display: flex; align-items: center; justify-content: center; }
+.wk-play { width: 88px; height: 88px; border-radius: 50%; background: var(--color-red); display: flex; align-items: center; justify-content: center; }
+/* A film spot still waiting for its video shows its cover picture under the play mark. */
+.wk-film > .wk-film-cover { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.wk-film > .wk-film-cover ~ .wk-play { position: relative; z-index: 1; box-shadow: 0 6px 28px rgb(0 0 0 / 0.35); }
+.wk-film > .wk-film-cover ~ .wk-nm { z-index: 1; text-shadow: 0 1px 6px rgb(0 0 0 / 0.7); }
+.wk-film > .wk-vid { width: 100%; height: 100%; object-fit: cover; display: block; background: #000; }
+.wk-film > .wk-embed { border: 0; }
 .wk-film > .wk-nm { position: absolute; left: 14px; bottom: 12px; }
 .wk-next { background: var(--color-cream); color: var(--color-ink) !important; padding: 32px; align-items: center; row-gap: 24px; display: grid; }
 .wk-next:hover .wk-ph { transform: scale(1.02); }
 .wk-next .wk-ph { transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); }
 
+/* ── Scroll motion (ProjectMotion adds .wk-gsap; GSAP owns the reveals, so the CSS-only ones step aside) ── */
+.wk-gsap .wk-rv, .wk-gsap .wk-hero, .wk-gsap .wk-in { animation: none; }
+.wk-gsap .wk-ph.real img { height: 112%; top: -6%; will-change: transform; }
+/* Frames that follow their picture's shape (frames: "picture", and the gallery) show the whole picture: no parallax overscan. */
+.wk-gsap .wk-ph.real.fit img { height: 100%; top: 0; }
+
 /* ── Mobile (< 1024px) ────────────────────────────────────────────────── */
 @media (max-width: 1023px) {
   .wk-box { width: 390px; height: 672px; }
-  .wk-head { left: 20px; right: 20px; top: 20px; }
-  .wk-h2 { font-size: 56px; }
+  /* Phones and tablets: the title shrinks to stay on one line, but not below 30px; a longer name wraps instead. */
+  .wk-title { white-space: normal; font-size: max(30px, min(clamp(48px, 8cqw, 128px), calc((100cqw - 2 * var(--gutter)) / var(--wk-tem, 8)))); }
+  .wk-head { left: calc(var(--gutter) / var(--wk-sc, 1)); right: calc(var(--gutter) / var(--wk-sc, 1)); top: 14px; }
+  .wk-h2 { font-size: 34px; line-height: 1; }
+  .wk-head .wk-nm { font-size: 10px; }
+  .wk-chip { height: 34px; padding: 0 12px; font-size: 10px; letter-spacing: 0.12em; gap: 6px; }
+  .wk-chip i { font-size: 9px; }
   .wk-intro { display: none; }
-  .wk-chips { flex-wrap: nowrap; overflow-x: auto; margin-top: 18px; margin-right: -20px; padding-right: 20px; scrollbar-width: none; }
+  /* phones: on the small label's line, at the right, so the heading keeps its single line */
+  .wk-side { position: absolute; top: -10px; right: 0; gap: 0; }
+  .wk-all { font-size: 10px; min-height: 34px; margin-bottom: 0; white-space: nowrap; }
+  .wk-chips { flex-wrap: nowrap; overflow-x: auto; margin-top: 12px; margin-right: calc(var(--gutter) / var(--wk-sc, 1) * -1); padding-right: calc(var(--gutter) / var(--wk-sc, 1)); scrollbar-width: none; }
   .wk-chips::-webkit-scrollbar { display: none; }
-  .wk-empty { left: 20px; right: 20px; top: 200px; }
-  .wk-stage { left: 0; width: 390px; top: 160px; height: 512px; perspective: 900px; perspective-origin: 50% 40%; --cx: 50%; --ty: 90px; --cw: 281px; --dx: 234px; }
+  .wk-empty { left: calc(var(--gutter) / var(--wk-sc, 1)); right: calc(var(--gutter) / var(--wk-sc, 1)); top: 200px; }
+  .wk-stage { left: 0; width: 100%; top: 108px; height: 564px; perspective: 900px; perspective-origin: 50% 40%; --cx: 50%; --ty: 64px; --cw: clamp(300px, calc(var(--wk-bw, 390px) * 0.86), 640px); --dx: calc(var(--cw) * 0.83); }
   .wk-bs { transform: translateX(calc(var(--d) * var(--dx))) translateZ(calc(var(--ad) * -120px)) rotateY(calc(var(--d) * -26deg)); }
   .wk-bs.op { transform: translateX(0) translateZ(260px) rotateY(0); }
   .wk-ctl { gap: 10px; bottom: 14px; }
@@ -99,14 +156,70 @@
   .wk-g12 > * { margin-top: 0 !important; }
   .wk-g12 > * + * { margin-top: 24px !important; }
   .wk-sec { padding-top: 64px; }
+  .wk-sec.wk-brief { padding-top: 40px; }
   .wk-nl { font-size: 16px; }
   .wk-list > div > span:last-child { font-size: 18px; }
   .wk-desk { display: none !important; }
+  .wk-cols { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); height: auto; }
+  .wk-col { min-height: 128px; }
+  .wk-col-n { font-size: 20px; }
       .wk-next { padding: 20px; }
 }
+/* Phone / tablet: no pinning — the section scrolls like any other and the cards move by a finger swipe or the arrows (WorkArchive: swipeMode). */
 @media (min-width: 1024px) { .wk-mob { display: none !important; } }
 
 @media (prefers-reduced-motion: reduce) {
   .wk-bs, .wk-bs.op, .wk-bs.fade { transition: none; }
   .wk-hero, .wk-in { animation: none; }
+}
+
+/* ── Page blocks (CustomBlock.tsx › PageBlockView, src/lib/work-blocks.ts) ───────────────────────────────────────────────────
+   Every part of a project page is a block. Space above: none 0 · s 24 · m 40 · l 64 · xl 120 (phones 0 · 24 · 40 · 40 · 64).
+   Width: grid (gutters) · wide (half gutters) · full bleed · narrow (8 of the 12 columns, centred). A band colour adds padding inside.
+   Rows use the 12 columns; "same" rows take the narrowest picture's shape and the wider ones fill that height. On phones cells stack
+   at their own shape (--cr), swipe sideways, or the block is left off. */
+.wk-bk { margin-top: var(--bk-sp, 120px); }
+.wk-bk[data-sp="none"] { --bk-sp: 0px; }
+.wk-bk[data-sp="s"] { --bk-sp: 24px; }
+.wk-bk[data-sp="m"] { --bk-sp: 40px; }
+.wk-bk[data-sp="l"] { --bk-sp: 64px; }
+.wk-bk[data-sp="xl"] { --bk-sp: 120px; }
+.wk-bk[data-bg] { padding-block: 64px; }
+.wk-bk[data-bg="cream"] { background: var(--color-cream); color: var(--color-ink); }
+.wk-bk[data-bg="yellow"] { background: var(--color-yellow); color: var(--color-ink); }
+.wk-bk[data-bg="red"] { background: var(--color-red); color: var(--color-cream); }
+.wk-bk[data-bg="red"] .wk-y { color: var(--color-yellow); }
+.wk-bk[data-bg="yellow"] .wk-y { color: var(--color-ink); }
+.wk-bk[data-bg="cream"] .wk-ph.flat, .wk-bk[data-bg="yellow"] .wk-ph.flat { background: rgb(15 15 14 / 0.06); box-shadow: inset 0 0 0 1px rgb(15 15 14 / 0.16); }
+.wk-bk-c, .wk-bk-h { padding-inline: var(--gutter); }
+.wk-bk[data-w="wide"] > .wk-bk-c { padding-inline: calc(var(--gutter) / 2); }
+.wk-bk[data-w="full"] > .wk-bk-c { padding-inline: 0; }
+/* Narrow: two columns and two gaps of empty space on each side (100cqw is the page; the grid is 100cqw minus two gutters, 11 gaps of 24px). */
+.wk-bk[data-w="narrow"] > .wk-bk-c, .wk-bk[data-w="narrow"] > .wk-bk-h { padding-inline: calc(var(--gutter) + (100cqw - 2 * var(--gutter) - 264px) / 6 + 48px); }
+.wk-bk-h + .wk-bk-c { margin-top: 32px; }
+.wk-bk[data-hg="s"] > .wk-bk-h + .wk-bk-c { margin-top: 24px; }
+.wk-row { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--row-g, 24px); row-gap: 24px; }
+.wk-row[data-gap="tight"] { --row-g: 12px; }
+.wk-row[data-gap="none"] { --row-g: 0px; }
+.wk-row.same { min-height: 0; }
+.wk-row.same > * { min-height: 0; }
+.wk-film.wk-fill > .wk-vid { position: absolute; inset: 0; }
+.wk-drop { margin-top: 120px; }
+.wk-row-cap { margin-top: 24px; opacity: 0.7; }
+.wk-bk-hint { padding: 28px 20px; border: 1px dashed rgb(243 232 204 / 0.35); text-align: center; opacity: 0.75; }
+@media (max-width: 1023px) {
+  .wk-bk[data-sp="l"] { --bk-sp: 40px; }
+  .wk-bk[data-sp="xl"] { --bk-sp: 64px; }
+  .wk-bk[data-bg] { padding-block: 40px; }
+  .wk-bk[data-w="wide"] > .wk-bk-c, .wk-bk[data-w="narrow"] > .wk-bk-c, .wk-bk[data-w="narrow"] > .wk-bk-h { padding-inline: var(--gutter); }
+  .wk-cell-x { display: none; }
+  .wk-drop { margin-top: 0; }
+  .wk-row { display: flex; flex-direction: column; gap: 24px; align-items: stretch !important; }
+  .wk-row > * { grid-column: auto !important; }
+  .wk-row .wk-ph, .wk-row .wk-film { aspect-ratio: var(--cr) !important; }
+  .wk-row[data-m="swipe"] { flex-direction: row; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin-inline: calc(var(--gutter) * -1); padding-inline: var(--gutter); scroll-padding-inline: var(--gutter); }
+  .wk-bk[data-w="full"] .wk-row[data-m="swipe"] { margin-inline: 0; padding-inline: 0; scroll-padding-inline: 0; }
+  .wk-row[data-m="swipe"]::-webkit-scrollbar { display: none; }
+  .wk-row[data-m="swipe"] > * { flex: 0 0 min(82%, 420px); scroll-snap-align: start; }
+  .wk-row[data-m="swipe"] > *:only-child { flex-basis: 100%; }
 }

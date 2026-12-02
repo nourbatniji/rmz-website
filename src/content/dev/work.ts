@@ -1,4 +1,4 @@
-import type { WorkCategory, WorkContent, WorkProject } from "../work-types";
+import type { AllWorkContent, WorkCategory, WorkContent, WorkProject } from "../work-types";
 
 /**
  * Development content for the Work section. EVERYTHING here is demo content taken from the approved canvas
@@ -78,6 +78,17 @@ const ROWS: [string, WorkCategory, string][] = [
 
 const CREDIT_ROLES = ["Creative direction", "Art direction", "Design", "Production"];
 
+/** Demo photographs (olive-oil case-study stills) so the project pages show real pictures until each project's own are uploaded in the dashboard. */
+const PHOTOS = [
+  { src: "/media/dev/work/hero.jpg", alt: "Demo photograph: bottle against a terracotta block with olive branches" },
+  { src: "/media/dev/work/pour.jpg", alt: "Demo photograph: olive oil poured over olives" },
+  { src: "/media/dev/work/bottle.jpg", alt: "Demo photograph: wrapped bottle on a block" },
+];
+const photo = (i: number) => PHOTOS[((i % 3) + 3) % 3];
+const SLOTS = ["idea.image", "execution.image1", "execution.image2", "execution.image3", "strip.image1", "strip.image2", "strip.image3", "showcase.image1", "showcase.image2"];
+const slotImages = (seed: number): NonNullable<WorkProject["images"]> =>
+  Object.fromEntries(SLOTS.map((id, k) => [id, photo(seed + k + (id === "execution.image1" ? 0 : 1))]));
+
 const projects: WorkProject[] = ROWS.map(([name, category, year], i) => ({
   slug: name.toLowerCase(),
   number: String(i + 1).padStart(2, "0"),
@@ -87,7 +98,8 @@ const projects: WorkProject[] = ROWS.map(([name, category, year], i) => ({
   year,
   client: null,
   palette: PALETTES[i],
-  image: null,
+  image: photo(i),
+  images: slotImages(i),
   ...COPY[category],
   credits: CREDIT_ROLES.map((role) => ({ role, name: null })),
   copyStatus: "placeholder",
@@ -109,4 +121,11 @@ export const devWorkContent: WorkContent = {
   emptyBody: "No projects have been published yet. Tell us about yours.",
   contact: { label: "Start a project", href: "mailto:management@rmz.solutions" },
   projects,
+};
+
+/** The All Work page (/work): the approved design's heading ("ALL work."), no introduction until one is written in the dashboard. */
+export const devAllWork: AllWorkContent = {
+  headingLead: "All",
+  headingEmphasis: "work.",
+  intro: "",
 };

@@ -1,6 +1,6 @@
 # Work section (archive + project pages)
 
-**Routes:** archive = homepage section `#work-archive`, placed after Minds (`/work` redirects there) · `/work/[slug]` (project, opened from the archive) · **Components:** `src/components/work/` (`WorkArchive.tsx`, `ProjectCase.tsx`, `art.ts`, `work.css`) · **Content:** `src/content/work-types.ts`, `src/content/dev/work.ts`, read only through `src/lib/content/work.ts`.
+**Routes:** Selected work = homepage section `#work` (a curated choice, placed after Minds) · `/work` = All Work, every published project (see the last section) · `/work/[slug]` (project, opened from either) · **Components:** `src/components/work/` (`WorkArchive.tsx`, `ProjectCase.tsx`, `art.ts`, `work.css`) · **Content:** `src/content/work-types.ts`, `src/content/dev/work.ts`, read only through `src/lib/content/work.ts`.
 
 ## Source of truth
 - Archive: canvas **B3 · The Spatial Collection** (WorkB3, centred caption, no index, no footer), desktop 1440 + mobile 390.
@@ -31,3 +31,44 @@ The active project is its own state (`pos`), not derived from page scroll, and t
 cards (and ≥60 % of the stage on screen) one wheel gesture steps one project (`src/lib/use-wheel-steps.ts`); elsewhere, and at the first / last
 project, the wheel is never intercepted and the page scrolls normally. Touch uses the arrows / horizontal swipe and ordinary vertical scrolling.
 The earlier pinned-track description above is superseded by this.
+
+## Update — activation only when the stage is aligned (Selected work archive)
+The wheel used to take over as soon as 60 % of the stage was on screen, so cards started moving while Minds was still above and the card was cut off below. Now:
+- **Aligned = measured, not estimated.** The cards take the wheel only when, at that instant: the stage's top is on the fixed header's bottom edge (±2 px) and its bottom is inside the viewport, and the heading, the focused card *with its caption* and the controls are all fully inside the usable viewport (`aligned()` in `WorkArchive.tsx`). Header height = max(`--header-h`, the header's measured bottom); re-measured on resize, header resize and web-font load (`--wk-hh` on the section drives the stage height and sticky offset).
+- **Before that the page just scrolls** (no `preventDefault`, no snap, no jump). A wheel gesture that began while not aligned (approach scroll, trackpad momentum) stays native until it ends (200 ms of silence) — `settle` option of `useWheelSteps`; the tail of the scroll that brought the section into place never steps a card. Only the archive uses `settle`; the featured-work hook call is unchanged.
+- **Short dwell, not a track.** On mouse/trackpad desktop the stage is `position: sticky` inside a track that is only `min(26svh, 240px)` taller than the stage, so the aligned state lasts long enough to use. No pinned scroll distance per project; leaving needs no more than scrolling past (pointer off the cards, or past the first / last project). Touch, < 1024 px and reduced motion keep the previous unpinned layout.
+- **Fit:** the artboard is still scaled uniformly (never stretched or cropped) to `100svh − header`, so the composition fits short viewports by shrinking proportionally.
+- Tests: `docs/review/milestone-17/tests/work-activation-tests.mjs` (scripted Chrome, real CDP wheel input, 1440×900, 1920×1080, 1366×640, 1280×600, 1024×768, resize, mobile) — 100/100; with `settle` disabled the momentum cases fail, so they do test the behaviour. **Scripted only: no physical trackpad, Magic Mouse, iOS/Android or Safari/Firefox testing yet.**
+
+## Update — Colours block (project pages)
+New page block `colours` (after the category showcase in the default order): a compact strip, one panel per colour with its name (Playfair italic), HEX and RGB; text is ink or cream, whichever has the higher contrast. Desktop: one row, 8 columns wide, 200px tall, beside a "Colours" label; < 1024px: two panels per row. Filled in the dashboard (Page content → Colours: name + colour, up to 8; heading wording editable); with no colours the block is left off the page. Stored as `colours: { name, hex }[]` on the project body, separate from `palette` (which still drives placeholder art and the brand panel). A block added to the site after a project's layout was saved now appears right after the block that precedes it in the default order (it used to go to the end).
+
+## Update — Moodboard block
+
+- New page block **Moodboard** (after the Picture gallery): reference pictures under a numbered "Moodboard" heading (like "02 — Moodboard"), each in its own shape. They sit side by side, four to a row; a shorter last row is centred. It is only shown when pictures are added. The heading wording can be changed in the dashboard (`moodboard.heading`).
+- Saved on the project as `moodboard` (up to 30 pictures, same shape as `gallery`). The dashboard editor is the gallery editor with `field="moodboard"`.
+
+## Update — the whole project page is blocks
+
+`ProjectCase` now draws `pageOf(project).blocks` (`src/lib/work-page.ts`) with `PageBlockView` (`CustomBlock.tsx`). A project without a saved
+`page` is drawn through `legacyPage`, which rebuilds the older layout as blocks with the same sizes and spacing (checked against the 31 projects'
+measured layouts at 1440 and 390 before the change). Desktop rows sit on the 12 columns; below 1024px cells stack at their own shape (`--cr`),
+swipe sideways, or the block is hidden. Space above: 0 / 24 / 40 / 64 / 120 px (0 / 24 / 40 / 40 / 64 on phones).
+
+## Update — All Work page (`/work`) and a curated Selected work
+
+**All Work (`/work`)** — approved proposal **"C — Natural Rows"** (canvas "RMZ — All Work page · Proposals A / B / C"). It replaces the old redirect to `/#work`.
+- Every **published** project, in the Projects order; drafts never appear (also not in the dashboard preview). Shared header (its Work link is marked current here) and the shared open footer (`FooterUnfold solo`).
+- Heading "ALL *work.*" with the project count, an optional introduction, rounded filter pills. The filters are derived from the published projects: "All", then each category that has at least one, with the labels of the Selected work filters (`src/lib/work-filters.ts`); Digital is hidden while it has none.
+- ≥ 768 px: rows of equal height in which every cover keeps its own shape — each card's flex-grow and flex-basis are its cover's width:height, so a full row is justified and every cover in it has the same height; the last row keeps the target height (`--aw-h: clamp(150px, 15.5vw, 300px)`). Nothing is cropped.
+- < 768 px: one column; covers taller than 4:5 are cropped to 4:5 around the project's **cover focal point** (Project → Cover focal point; centre when not set).
+- Name under the cover, category under it in the italic accent. Hover / keyboard focus: the cover eases in 3 %, the category line changes to "View project ↗" (red underline). Both lines share one grid cell, so nothing moves, and the category only fades (opacity), so it stays in the link's accessible name. Each whole card is one link to `/work/[slug]`.
+- Covers reserve their space with `aspect-ratio` (and width/height attributes); the first 6 load straight away, the rest lazily. A project without a cover, or whose cover fails to load, gets a plain 4:3 frame (no generated art).
+- Words: dashboard → Website → **All Work page** (`allWork` section: heading, optional introduction), with the usual draft / preview (`/admin/preview/work`) / publish.
+- Code: `src/app/(site)/work/page.tsx`, `src/components/work/all/` (`AllWorkPage.tsx` server, `AllWork.tsx` client, `all-work.css`), `src/app/admin/preview/work/page.tsx`.
+
+**Selected work (`/#work`)** keeps its approved design and motion, but shows a chosen set instead of every project:
+- Dashboard → Website → **Selected work** → "Projects on the homepage": choose published projects and drag / arrow them into order. Saved in the `workIntro` section as `selection` (project ids, so renaming or reordering projects never breaks it) and published with the section.
+- Not chosen yet (`selection` missing or null) = the first 6 published projects. An explicitly empty list stays empty (the section's empty state). A chosen project that is later unpublished or deleted is skipped on the site and marked in the editor (`src/lib/work-selection.ts`). The draft preview resolves the draft choice against the published projects, so it shows what publishing would show.
+- Cards are numbered 01, 02… within the selection. "View all work ↗" links to `/work` (under the intro on desktop; beside the small label on phones, so the heading keeps its single line).
+- Project pages: "← All work" and "Back to all work" now go to `/work`. Saved header / footer links are not rewritten (the header's Work link still targets `/#work`).

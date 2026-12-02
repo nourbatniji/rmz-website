@@ -1,7 +1,7 @@
 "use client";
 
 import "./minds.css";
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import type { MindsContent } from "@/content/types";
 import { useEntrance } from "@/lib/use-entrance";
 
@@ -54,7 +54,12 @@ export function Minds({ content }: { content: MindsContent }) {
   const n = items.length;
   const initial = Math.max(0, items.findIndex((i) => i.id === content.initialOpenId));
   const [selState, setSel] = useState(initial);
-  const sel = Math.min(selState, Math.max(0, n - 1));
+  const sel = Math.min(selState, Math.max(0, n - 1)); // −1 on phone / tablet = no "main" open row (see the arrival drops)
+  const [extra, setExtra] = useState<number[]>([]); // phone / tablet: minds dropped open by scrolling (or a tap) on top of `sel`
+  const hoverT = useRef(0); // hover-to-open (mouse only): a short rest on a column opens it
+  const hoverI = useRef(-1);
+  const took = useRef(false); // phone / tablet: the visitor has tapped / hovered a mind — no more automatic drops this visit
+  const userPick = useRef(false); // the last selection came from a click / key (not hover): bring that column fully into view
   const rootRef = useRef<HTMLElement>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -249,13 +254,11 @@ export function Minds({ content }: { content: MindsContent }) {
     if (Math.abs(dx) > 1) s.scrollBy({ left: dx, behavior: smooth && !reducedMotion() ? "smooth" : "auto" });
   }, []);
 
-  // A newly opened column grows to the plate width; once it has (0.7 s width transition, or at once with reduced motion), make sure all of it is visible.
-  const opened = useRef(false);
+  // A column opened by click / key grows to the plate width; once it has (0.7 s width transition, or at once with reduced motion), make sure all of it
+  // is visible. Hover-opened columns never move the track (cards are never slid around under the pointer).
   useEffect(() => {
-    if (!opened.current) {
-      opened.current = true; // not on mount: the initial open column is wherever the editor put it
-      return;
-    }
+    if (!userPick.current) return;
+    userPick.current = false;
     const li = listRef.current?.querySelectorAll<HTMLElement>(".mind")[sel];
     if (!li) return;
     const go = () => bringIntoView(li, true);
@@ -266,6 +269,91 @@ export function Minds({ content }: { content: MindsContent }) {
     const t = window.setTimeout(go, 720);
     return () => window.clearTimeout(t);
   }, [sel, bringIntoView]);
+
+  // Phone / tablet accordion: every row starts shut; MAX_DROPS minds, picked at random once per page load, each drop open by itself when the visitor
+  // scrolls down to it (its row reaches the middle band of the screen) — the first time only — and STAY open. The other minds stay shut until tapped.
+  // A tap on a mind ends the automatic drops (the visitor has taken over). Desktop keeps its initially open column. Rows on a page that is off to the
+  // side are clipped by the track, so they never count as "reached".
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const mq = window.matchMedia(DESKTOP);
+    const MAX_DROPS = 3;
+    const chosen = new Set(
+      Array.from({ length: n }, (_, i) => i)
+        .map((i) => ({ i, r: Math.random() }))
+        .sort((p, q) => p.r - q.r)
+        .slice(0, Math.min(MAX_DROPS, n))
+        .map((o) => o.i),
+    );
+    const dropped = new Set<number>();
+    let reach: IntersectionObserver | null = null;
+    const arm = () => {
+      reach?.disconnect();
+      reach = null;
+      setExtra([]);
+      if (mq.matches) {
+        setSel((s) => (s < 0 ? initial : s));
+        return;
+      }
+      setSel(-1);
+      took.current = false;
+      const rows = Array.from(list.querySelectorAll<HTMLElement>(".mind"));
+      // a picked mind drops when its row comes into the middle band of the screen (25 % – 65 % of the height)
+      reach = new IntersectionObserver(
+        (entries) => {
+          for (const e of entries) {
+            if (!e.isIntersecting || took.current) continue;
+            const i = rows.indexOf(e.target as HTMLElement);
+            if (!chosen.has(i) || dropped.has(i)) continue;
+            dropped.add(i);
+            setExtra((x) => (x.includes(i) ? x : [...x, i]));
+          }
+        },
+        { rootMargin: "-25% 0px -35% 0px", threshold: 0 },
+      );
+      for (const li of rows) reach.observe(li);
+    };
+    arm();
+    mq.addEventListener("change", arm);
+    return () => {
+      mq.removeEventListener("change", arm);
+      reach?.disconnect();
+    };
+  }, [n, initial]);
+  // Click / tap: desktop opens that column (one at a time). Phone / tablet: a tap opens or closes that mind on its own — several can be open, as the
+  // arrival drops leave them — and cancels any drop still to come.
+  const toggle = (i: number, isOpen: boolean) => {
+    took.current = true;
+    if (window.matchMedia(DESKTOP).matches) {
+      userPick.current = true;
+      setSel(i);
+      return;
+    }
+    if (!isOpen) {
+      setExtra((x) => (x.includes(i) ? x : [...x, i]));
+      return;
+    }
+    if (i === sel) setSel(-1);
+    setExtra((x) => x.filter((v) => v !== i));
+  };
+  // Desktop: mouse hover opens a column. It reacts only to real pointer MOVEMENT (never to columns sliding under a still cursor while another one closes)
+  // and after a brief rest. Phone / tablet: hover does nothing — a mind opens on click / tap only. Keyboard / click are unchanged everywhere.
+  const onHover = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== "mouse" || !window.matchMedia(DESKTOP).matches) return;
+    const li = (e.target as HTMLElement).closest<HTMLElement>(".mind");
+    const i = li ? Array.from(e.currentTarget.querySelectorAll(".mind")).indexOf(li) : -1;
+    if (i < 0 || i === hoverI.current) return;
+    hoverI.current = i;
+    window.clearTimeout(hoverT.current);
+    if (i === sel) return;
+    hoverT.current = window.setTimeout(() => setSel(i), 50);
+  };
+  const onHoverEnd = () => {
+    hoverI.current = -1;
+    window.clearTimeout(hoverT.current);
+  };
+  useEffect(() => () => window.clearTimeout(hoverT.current), []);
 
   // Keyboard focus: the focused column is always brought fully into the track's view.
   const onFocus = (e: React.FocusEvent) => {
@@ -334,20 +422,20 @@ export function Minds({ content }: { content: MindsContent }) {
 
       <div className="minds-stage">
         <div ref={scrollerRef} id={scrollerId} className="minds-scroller" onFocus={onFocus}>
-          <div ref={listRef} role="list" className="minds-list" style={{ "--n": n, "--nf": Math.max(1, n - 1) } as CSSProperties}>
+          <div ref={listRef} role="list" className="minds-list" style={{ "--n": n, "--nf": Math.max(1, n - 1) } as CSSProperties} onPointerMove={onHover} onPointerLeave={onHoverEnd}>
             {Array.from({ length: pages }, (_, pg) => (
               // A page groups up to eight rows for the mobile accordion; on desktop it has no box of its own (display: contents).
               <div key={pg} role="none" className="minds-page">
                 {items.slice(pg * PAGE, pg * PAGE + PAGE).map((item, k) => {
                   const i = pg * PAGE + k;
-                  const open = i === sel;
+                  const open = i === sel || extra.includes(i);
                   // Desktop geometry: left = columns before × (closed + gap) + the open column's extra width if it precedes.
                   const left = `calc(${i} * (var(--shut) + var(--gap))${i > sel ? " + (var(--open) - var(--shut))" : ""})`;
                   const style = { "--l": left, "--w": open ? "var(--open)" : "var(--shut)", "--i": k } as CSSProperties;
                   const plateId = `${uid}-p${i}`;
                   return (
                     <div role="listitem" key={item.id} className={`mind ${open ? "mind-open" : ""}`} style={style}>
-                      <button type="button" className="mind-cover" aria-expanded={open} aria-controls={plateId} onClick={() => setSel(i)}>
+                      <button type="button" className="mind-cover" aria-expanded={open} aria-controls={plateId} onClick={() => toggle(i, open)}>
                         <span className="mind-num t-meta" aria-hidden="true">
                           {item.number}
                         </span>

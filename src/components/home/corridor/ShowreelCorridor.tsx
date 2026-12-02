@@ -29,7 +29,7 @@ const WALL_Z = -1500; // front wall depth
 const WALL_YC = 110 + WALL_H / 2; // front wall centre (scene y)
 const ORIGIN_Y = 480; // perspective origin (48 % of the 1000-high stage)
 const PERSPECTIVE = 1000;
-const MOBILE_QUERY = "(max-width: 760px)";
+const MOBILE_QUERY = "(max-width: 1023px)"; // phones and tablets use the stacked arrival layout
 // Scroll timeline in px: approach, then the stationary text reveal, then a readable hold (then release).
 const DESKTOP = { approach: 1600, reveal: 450 };
 const MOBILE = { approach: 2500, reveal: 400 };
@@ -319,7 +319,7 @@ export function ShowreelCorridor({ content }: { content: CorridorContent }) {
   const isPlaying = playing && !paused;
 
   return (
-    <section ref={rootRef} id="work" aria-label={`${content.headline.lead} ${content.headline.emphasis}`} className={`cor-root ${reduced ? "cor-static" : ""}`}>
+    <section ref={rootRef} id="showreel" aria-label={`${content.headline.lead} ${content.headline.emphasis}`} className={`cor-root ${reduced ? "cor-static" : ""}`}>
       {near && content.video && (
         <video ref={videoRef} className="cor-vid" src={content.video.src} muted loop playsInline preload="auto" aria-hidden="true" tabIndex={-1} />
       )}

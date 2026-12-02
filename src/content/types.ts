@@ -45,12 +45,20 @@ export type HeroBanner = {
   poster: ImageRef | null;
   /** `null` = no sequence yet (poster, then a labelled placeholder, is shown). */
   sequence: SequenceRef | null;
+  /** The headline shown with this banner: a bold cream lead line and a red italic emphasis line (e.g. "A DIFFERENT" / "perspective."). */
+  phraseLead?: string;
+  phraseEmphasis?: string;
 };
 
 export type HeroContent = {
   headline: { lead: string; emphasis: string };
   intro: string;
   scrollHint: string;
+  /** Short description under the headline. */
+  tagline?: string;
+  /** Link under the description (label + target: #section, /path or https://…). */
+  ctaLabel?: string;
+  ctaHref?: string;
   banners: HeroBanner[];
 };
 
@@ -142,6 +150,16 @@ export type LensSceneKey = "triptych" | "detail" | "fullframe" | "collage" | "de
 /** Image slots used by the lens scenes. `null`/missing → labelled development placeholder. */
 export type LensImageKey = "a" | "b" | "c" | "d" | "e" | "f" | "g" | "h" | "i";
 
+/** Where one service sits in the shared world: a point on the overview image, how far to zoom in, and the service's own image. All coordinates are 0–1 of the image. */
+export type LensView = {
+  target: { x: number; y: number };
+  /** Camera zoom on arrival, relative to the whole overview (the dedicated image must show the window of this size around the target). */
+  zoom: number;
+  /** Point of the dedicated image kept in view when it is cropped to a square. */
+  focal: { x: number; y: number };
+  image: ImageRef | null;
+};
+
 export type LensServiceItem = {
   /** References `ServiceTaxonomyItem.id`: the name and order come from the shared taxonomy. */
   serviceId: string;
@@ -152,7 +170,10 @@ export type LensServiceItem = {
   /** Section-specific copy (not shared with the fins). */
   description: string;
   details: [string, string, string];
+  /** Legacy (coded scenes, no longer drawn): kept in saved content for compatibility. */
   scene: LensSceneKey;
+  /** Shared-world view of this service. Missing in older saved content: the built-in view is used. */
+  world?: LensView;
   /** Service page URL. `null` until service pages exist: the "Explore service" link is then not rendered. */
   href: string | null;
   copyStatus: "approved" | "provisional";
@@ -169,31 +190,32 @@ export type LensContent = {
   initialSelectedId: string;
   /** One entry per service, in taxonomy order. */
   items: LensServiceItem[];
+  /** Legacy nine shared scene slots (no longer drawn): kept in saved content for compatibility. */
   images: Partial<Record<LensImageKey, ImageRef | null>>;
+  /** The one overview image that represents all seven services. Missing/empty: the built-in overview is used. */
+  overview?: ImageRef | null;
 };
 
 /**
- * Featured work focus (canvas board "HOME - ABOUT SECTION"). The canvas board is TITLED About but its approved design is a pinned
- * wall of project cards: each card shows its image on the front and turns (scroll-linked) to its description on the back.
- * There is no About Us copy in the canvas. All entries below are placeholders until verified case summaries and images are supplied.
+ * About Us steps (stored under the `featured` section key for backward compatibility). Each step: title/navigation name, image, description.
+ * `category`, `copyStatus` and `placeholderColor` are legacy values: kept in saved content, no longer shown or edited, never required.
  */
 export type FeaturedWorkItem = {
   id: string;
   /** Two-digit label, e.g. "01". */
   number: string;
-  /** Project name (card title). */
+  /** Step heading, also its title in the step list. */
   name: string;
-  /** Category line, e.g. "Brand identity". */
+  /** Legacy (kicker line, no longer rendered). */
   category: string;
-  /** Back-face description. Must stay short (about five lines in the open card). */
   description: string;
-  /** "placeholder" = temporary content, never final. */
+  /** Legacy (no longer rendered). */
   copyStatus: "approved" | "placeholder";
-  /** Front-face image. `null` until delivered: a labelled development placeholder fill (`placeholderColor`) is shown. */
+  /** Step image. `null` until delivered: a placeholder fill is shown. */
   image: ImageRef | null;
-  /** CSS object-position for the cropped front image. */
+  /** CSS object-position for the cropped image. */
   imagePosition: string;
-  /** Fill of the development placeholder only. */
+  /** Fill shown while there is no image. */
   placeholderColor: string;
 };
 
