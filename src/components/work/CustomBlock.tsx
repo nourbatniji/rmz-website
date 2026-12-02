@@ -110,7 +110,7 @@ function Play({ label }: { label: string }) {
 function Cell({ c, fallback, style, stretch, slot, autoplay, p }: { c: PageCell; fallback: BlockRatio; style?: CSSProperties; stretch?: boolean; slot?: string; autoplay?: boolean; p: WorkProject }) {
   const k = cellKind(c);
   if (k === "empty") return <div aria-hidden="true" className="wk-cell-x" style={style} />;
-  if (k === "text") return <div style={style}><p className="t-body wk-nl">{fillTokens(c.text ?? "", p)}</p></div>;
+  if (k === "text") return <div style={style}><p className={`t-body wk-nl wk-cell-text wk-ts-${c.textSize ?? "m"}`} style={c.textAlign && c.textAlign !== "left" ? { textAlign: c.textAlign } : undefined}>{fillTokens(c.text ?? "", p)}</p></div>;
   if (c.below) {
     const { below, ...top } = c;
     return (

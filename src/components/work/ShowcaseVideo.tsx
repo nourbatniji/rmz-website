@@ -6,7 +6,7 @@ import { videoEmbed } from "@/lib/video-embed";
 /**
  * The showcase film of a project. With `autoplay` it plays muted and on a loop while it is on screen and pauses when it
  * is scrolled away (browsers only start a video by themselves when it is muted); the controls stay, so a visitor can
- * turn the sound on. Visitors who ask for reduced motion get the plain player. A link to YouTube, Google Drive or Instagram
+ * turn the sound on. Visitors who ask for reduced motion get the plain player. A link to YouTube, Google Drive, Instagram or Facebook
  * is shown in that site's own player instead (see videoEmbed).
  */
 export function ShowcaseVideo({ src, poster, autoplay }: { src: string; poster?: string; autoplay?: boolean }) {

@@ -26,6 +26,10 @@ export type PageCell = {
   video?: { src?: string; width?: number; height?: number; poster?: string } | null;
   /** A paragraph in place of a picture. {about}, {client}… are replaced by the project's details. */
   text?: string;
+  /** Size of that paragraph: s 14px · m 16px (missing = this) · l 18–23px · xl 22–32px (the larger ones grow with the screen). */
+  textSize?: "s" | "m" | "l" | "xl";
+  /** Where the paragraph's lines start. Missing = left. */
+  textAlign?: "left" | "center" | "right";
   /** Frame shape for this cell only. Missing = the block's shape. */
   ratio?: BlockRatio;
   /** Shows the picture inside a browser window or a phone. */

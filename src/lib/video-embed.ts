@@ -1,11 +1,12 @@
 /**
  * Turns a link to a video hosted elsewhere into the address of its embeddable player, so a project can show a film that
- * lives on YouTube, Google Drive or Instagram instead of an uploaded MP4. Returns null for anything else (an uploaded
+ * lives on YouTube, Google Drive, Instagram or Facebook instead of an uploaded MP4. Returns null for anything else (an uploaded
  * file or a site path), which is played with a plain <video>.
  *
  * - YouTube: watch?v=…, youtu.be/…, /shorts/…, /live/…, /embed/… — a t= or start= in the link becomes the start time.
  * - Google Drive: /file/d/<id>/… or open?id=<id> (the file must be shared with "Anyone with the link").
  * - Instagram: /reel/<id>, /reels/<id>, /p/<id>, /tv/<id>.
+ * - Facebook: /reel/<id>, /watch?v=<id>, /<page>/videos/<id>, /share/r|v/<id>, fb.watch/<id> (the video must be public).
  */
 export function videoEmbed(src: string, opts: { autoplay?: boolean } = {}): string | null {
   let u: URL;
@@ -47,6 +48,22 @@ export function videoEmbed(src: string, opts: { autoplay?: boolean } = {}): stri
     if (!m) return null;
     const kind = m[1] === "reels" ? "reel" : m[1];
     return `https://www.instagram.com/${kind}/${m[2]}/embed/`;
+  }
+
+  if (host === "facebook.com" || host === "fb.watch") {
+    const isVideo =
+      host === "fb.watch" ||
+      /^\/(?:reel|share\/[rv])\/[\w-]+/.test(u.pathname) ||
+      /\/videos\/[\w-]+/.test(u.pathname) ||
+      (u.pathname === "/watch" && !!u.searchParams.get("v"));
+    if (!isVideo) return null;
+    const href = u.pathname === "/watch" ? `https://www.facebook.com/watch/?v=${u.searchParams.get("v")}` : `https://${u.hostname}${u.pathname}`;
+    const p = new URLSearchParams({ href, show_text: "false" });
+    if (opts.autoplay) {
+      p.set("autoplay", "true");
+      p.set("mute", "1");
+    }
+    return `https://www.facebook.com/plugins/video.php?${p}`;
   }
 
   return null;
