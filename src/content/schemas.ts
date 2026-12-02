@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MINDS_MAX } from "./types";
 import type {
   CorridorContent,
   FeaturedWorkContent,
@@ -129,7 +130,8 @@ export const lensSchema: z.ZodType<LensContent> = z.object({
 
 export const mindsSchema: z.ZodType<MindsContent> = z.object({
   label: required("Label"),
-  initialOpenId: required("Open column"),
+  /** Empty or an id no longer in the list → the first member opens. */
+  initialOpenId: text,
   items: z
     .array(
       z.object({
@@ -143,7 +145,14 @@ export const mindsSchema: z.ZodType<MindsContent> = z.object({
         imagePosition: objectPosition,
       }),
     )
-    .length(8, "The Minds design has exactly 8 columns"),
+    .max(MINDS_MAX, `At most ${MINDS_MAX} members`)
+    .superRefine((items, ctx) => {
+      const seen = new Set<string>();
+      items.forEach((it, i) => {
+        if (seen.has(it.id)) ctx.addIssue({ code: "custom", path: [i, "id"], message: `Two members share the id "${it.id}". Remove one and add it again.` });
+        seen.add(it.id);
+      });
+    }),
 });
 
 export const featuredSchema: z.ZodType<FeaturedWorkContent> = z.object({

@@ -8,7 +8,8 @@ export type Option = { value: string; label: string };
 export type Field =
   | (Base & { kind: "text"; name: string; multiline?: boolean; rows?: number; nullable?: boolean; readOnly?: boolean; placeholder?: string })
   | (Base & { kind: "color"; name: string })
-  | (Base & { kind: "select"; name: string; options: Option[] })
+  /** `options` may be computed from the object the field belongs to (e.g. "which member opens first" lists the current members). */
+  | (Base & { kind: "select"; name: string; options: Option[] | ((value: Obj) => Option[]) })
   | (Base & { kind: "image"; name: string })
   | (Base & { kind: "video"; name: string })
   | (Base & { kind: "sequence"; name: string })
@@ -24,7 +25,8 @@ export type Field =
       /** No add / remove (the design fixes the count). Reordering stays available unless `fixedOrder`. */
       fixed?: boolean;
       fixedOrder?: boolean;
-      blank?: () => Obj;
+      /** A new item; receives the current items (e.g. to number it after the last one). */
+      blank?: (items: Obj[]) => Obj;
     });
 
 export const COPY_STATUS_FULL: Option[] = [

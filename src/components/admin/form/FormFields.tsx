@@ -91,7 +91,7 @@ function FieldView({ field, value, onChange, path, errors }: { field: Field; val
       return (
         <FieldShell label={field.label} help={field.help} error={error} htmlFor={id}>
           <select id={id} value={typeof v === "string" ? v : ""} onChange={(e) => set(e.target.value)} className={inputCls}>
-            {field.options.map((o) => (
+            {(typeof field.options === "function" ? field.options(value) : field.options).map((o) => (
               <option key={o.value} value={o.value}>
                 {o.label}
               </option>
@@ -234,7 +234,7 @@ function FieldView({ field, value, onChange, path, errors }: { field: Field; val
             </div>
           </SortableList>
           {canAdd && (
-            <button type="button" className={`${btnCls} justify-self-start`} onClick={() => set([...items, field.blank!()])}>
+            <button type="button" className={`${btnCls} justify-self-start`} onClick={() => set([...items, field.blank!(items)])}>
               + Add {field.label.toLowerCase().replace(/s$/, "")}
             </button>
           )}

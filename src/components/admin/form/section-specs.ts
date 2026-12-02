@@ -1,8 +1,8 @@
 import { COPY_STATUS_FULL, type Field, type Obj } from "./spec";
+import { MINDS_MAX } from "@/content/types";
 import type { SectionKey } from "@/lib/admin/section-meta";
 
 const SERVICE_IDS = ["branding", "creative-strategy", "content-production", "social-media", "design", "paid-media", "web-experiences"];
-const MIND_IDS = Array.from({ length: 8 }, (_, i) => `mind-0${i + 1}`);
 const cs = (values: string[]) => COPY_STATUS_FULL.filter((o) => values.includes(o.value));
 
 const headline = (label = "Headline"): Field => ({
@@ -180,14 +180,40 @@ export const SECTION_FIELDS: Record<SectionKey, Field[]> = {
   ],
   minds: [
     { kind: "text", name: "label", label: "Accessible heading", help: "Hidden visually, read by screen readers." },
-    { kind: "select", name: "initialOpenId", label: "Column open on load", options: MIND_IDS.map((v, i) => ({ value: v, label: `Mind 0${i + 1}` })) },
+    {
+      kind: "select",
+      name: "initialOpenId",
+      label: "Column open on load",
+      help: "If that member is removed, the first member opens.",
+      options: (v) => [
+        { value: "", label: "First in the list" },
+        ...(Array.isArray(v.items) ? (v.items as Obj[]) : []).map((it, i) => ({ value: str(it, "id", ""), label: `${str(it, "number", String(i + 1))} · ${str(it, "name", "Mind")}` })),
+      ],
+    },
     {
       kind: "list",
       name: "items",
       label: "Minds",
-      fixed: true,
+      min: 0,
+      max: MINDS_MAX,
+      help: "Any number. The first eight fill the width; more continue to the side (visitors swipe or use the arrows). Order here = order on the page.",
       title: (it, i) => `${str(it, "number", String(i + 1))} · ${str(it, "name", "Mind")}`,
+      blank: (items) => {
+        const last = items.reduce((m, it) => Math.max(m, parseInt(str(it, "number", "0"), 10) || 0), 0);
+        const n = String(last + 1).padStart(2, "0");
+        return {
+          id: `mind-${Date.now().toString(36)}`,
+          number: n,
+          name: `Mind ${n}`,
+          role: "Role to be confirmed",
+          bio: "Placeholder: name, role and short biography to be supplied.",
+          copyStatus: "placeholder",
+          image: null,
+          imagePosition: "50% 30%",
+        };
+      },
       item: [
+        { kind: "text", name: "number", label: "Number label", help: "Two digits, e.g. 09. Renumber after reordering if you want them in sequence." },
         { kind: "text", name: "name", label: "Name" },
         { kind: "text", name: "role", label: "Role" },
         { kind: "text", name: "bio", label: "Short biography", multiline: true, rows: 4 },
