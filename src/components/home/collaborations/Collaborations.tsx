@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import type { CollabPartner, CollaborationsContent } from "@/content/collab-types";
-import { WORDMARKS, Wordmark } from "@/components/home/collective/wordmarks";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { CollaborationsContent } from "@/content/collab-types";
+import { CollabRows } from "./CollabRows";
 import { computeLayout, fitScale, packRows, type LayoutMode, type Pt } from "./layout";
+import { aspectOf, clamp, MagnetFace, Mark, useMedia } from "./shared";
 import "./collaborations.css";
 
 /**
@@ -20,7 +21,6 @@ import "./collaborations.css";
  * Reduced motion: the static composition. The arrangement is stable during interaction: it only changes with the width, the content or an artwork finishing loading.
  */
 
-const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const smooth = (dt: number, tau: number) => 1 - Math.exp(-dt / tau);
 const ease = (t: number) => (t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t));
 /** Where the ray from the centre (cx,cy) towards (tx,ty) leaves a box of half-size (hw,hh): connectors stop on the visible edge of a logo / the square. */
@@ -33,28 +33,6 @@ function edge(cx: number, cy: number, hw: number, hh: number, tx: number, ty: nu
 /** Edge-to-edge distance between two axis-aligned boxes (0 when they touch or overlap). */
 const boxGap = (ax: number, ay: number, aw: number, ah: number, bx: number, by: number, bw: number, bh: number) =>
   Math.hypot(Math.max(Math.abs(ax - bx) - (aw + bw) / 2, 0), Math.max(Math.abs(ay - by) - (ah + bh) / 2, 0));
-
-function useMedia(query: string) {
-  return useSyncExternalStore(
-    (cb) => {
-      const m = window.matchMedia(query);
-      m.addEventListener("change", cb);
-      return () => m.removeEventListener("change", cb);
-    },
-    () => window.matchMedia(query).matches,
-    () => false,
-  );
-}
-
-/** Aspect (width / height) of a partner's mark: the artwork's real size (declared, or measured once it has loaded), the built-in placeholder wordmark, or the name set as text. */
-function aspectOf(p: CollabPartner, measured: Record<string, number>, failed: boolean) {
-  if (p.logo && !failed) {
-    if (p.logo.width && p.logo.height) return p.logo.width / p.logo.height;
-    return measured[p.id] ?? 2.4;
-  }
-  if (p.mark) return WORDMARKS[p.mark].w / WORDMARKS[p.mark].h;
-  return Math.max(1.6, p.name.length * 0.62);
-}
 
 /** Width that gives every mark about the same visual weight (area ≈ constant), with a legibility boost for compact / stacked marks, then the editor's size setting. */
 function sizeOf(aspect: number, scale: number, phone: boolean, W: number) {
@@ -69,48 +47,18 @@ function sizeOf(aspect: number, scale: number, phone: boolean, W: number) {
   return { w: Math.round(w), h: Math.max(8, Math.round(w / aspect)) };
 }
 
-function Mark({ p, w, h, failed, onFail, onMeasure }: { p: CollabPartner; w: number; h: number; failed: boolean; onFail: () => void; onMeasure: (aspect: number) => void }) {
-  const alt = p.alt.trim() || p.logo?.alt?.trim() || p.name;
-  const ref = useRef<HTMLImageElement>(null);
-  // The image may finish (or fail) before React attaches onLoad / onError (server-rendered, cached): so also read it as soon as it mounts. decode() tells a broken image from
-  // an SVG that merely declares no size (which reports 0 × 0 in some browsers).
-  const src = p.logo?.src;
-  useEffect(() => {
-    const im = ref.current;
-    if (!im || !im.complete) return;
-    if (im.naturalWidth > 0 && im.naturalHeight > 0) onMeasure(im.naturalWidth / im.naturalHeight);
-    else im.decode().catch(onFail);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the artwork itself changes
-  }, [src]);
-  if (p.logo && !failed) {
-    return (
-      // eslint-disable-next-line @next/next/no-img-element -- editor-supplied partner artwork at its own proportions; sized by the layout
-      <img
-        src={p.logo.src}
-        alt={alt}
-        width={w}
-        height={h}
-        decoding="async"
-        draggable={false}
-        ref={ref}
-        onError={onFail}
-        onLoad={(e) => {
-          const im = e.currentTarget;
-          if (im.naturalWidth > 0 && im.naturalHeight > 0) onMeasure(im.naturalWidth / im.naturalHeight);
-        }}
-      />
-    );
-  }
-  if (p.mark) return <Wordmark id={p.mark} width={w} label={alt} />;
-  return (
-    <span className="cm-text" style={{ fontSize: Math.round(h * 0.78) }} role="img" aria-label={alt}>
-      {p.name}
-    </span>
-  );
+/**
+ * `anchorId`: the section's DOM id; `null` when a wrapper that does not move owns the #collaborations anchor (the pinned closing cover).
+ * Phones (< 768 px) get the two drifting rows (CollabRows); tablets and desktops the magnetic field below.
+ */
+export function Collaborations({ content, anchorId = "collaborations" }: { content: CollaborationsContent; anchorId?: string | null }) {
+  const phone = useMedia("(max-width: 767px)");
+  if (!content.visible || !content.partners.some((p) => p.visible)) return null;
+  return phone ? <CollabRows content={content} anchorId={anchorId} /> : <CollabField content={content} anchorId={anchorId} />;
 }
 
-/** `anchorId`: the section's DOM id; `null` when a wrapper that does not move owns the #collaborations anchor (the pinned closing cover). */
-export function Collaborations({ content, anchorId = "collaborations" }: { content: CollaborationsContent; anchorId?: string | null }) {
+/** Tablets and desktops: readable logos around the red square, calculated from the visible entries (layout.ts). */
+function CollabField({ content, anchorId }: { content: CollaborationsContent; anchorId: string | null }) {
   const phone = useMedia("(max-width: 767px)");
   const tablet = useMedia("(min-width: 768px) and (max-width: 1023px)");
   const noHover = useMedia("(hover: none)");
@@ -415,8 +363,6 @@ export function Collaborations({ content, anchorId = "collaborations" }: { conte
   if (!content.visible || n === 0) return null;
 
   const magSide = layout?.mag ?? 56;
-  const art = m.artwork && !magFailed ? m.artwork : null;
-  const artPct = clamp(m.artworkScale, 30, 100);
   return (
     <section ref={section} id={anchorId ?? undefined} className="cm" aria-labelledby="cm-h">
       <div className="cm-wrap">
@@ -476,22 +422,7 @@ export function Collaborations({ content, anchorId = "collaborations" }: { conte
               padding: 6,
             }}
           >
-            {art ? (
-              m.tint ? (
-                <span
-                  aria-hidden="true"
-                  className="cm-mask"
-                  style={{ width: `${artPct}%`, height: `${artPct}%`, background: m.artworkColor, WebkitMask: `url("${art.src}") center / contain no-repeat`, mask: `url("${art.src}") center / contain no-repeat` }}
-                />
-              ) : (
-                // eslint-disable-next-line @next/next/no-img-element -- editor-supplied artwork, original colours kept
-                <img className="cm-art" src={art.src} alt="" aria-hidden="true" draggable={false} style={{ width: `${artPct}%`, height: `${artPct}%` }} onError={() => setMagFailed(true)} />
-              )
-            ) : (
-              <span aria-hidden="true" style={{ fontSize: `${(phone ? 14 : 15) * (artPct / 100)}px` }}>
-                RMZ
-              </span>
-            )}
+            <MagnetFace m={m} fontSize={phone ? 14 : 15} failed={magFailed} onFail={() => setMagFailed(true)} />
           </button>
         </div>
       </div>
