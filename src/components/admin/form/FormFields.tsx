@@ -7,6 +7,7 @@ import { ImageField } from "./ImageField";
 import { SequenceField } from "./SequenceField";
 import { VideoField } from "./VideoField";
 import { PointField } from "./PointField";
+import { RowsField } from "./RowsField";
 import { arrayMove, SortableItem, SortableList } from "../SortableList";
 
 export const inputCls =
@@ -160,6 +161,8 @@ function FieldBody({ field, value, onChange, path, errors }: { field: Field; val
       const z = field.zoomKey && typeof value[field.zoomKey] === "number" ? (value[field.zoomKey] as number) : undefined;
       return <PointField label={field.label} help={field.help} error={error} value={pt} onChange={set} image={field.image(root, value)} zoom={z} role={field.role} />;
     }
+    case "rows":
+      return <RowsField label={field.label} help={field.help} error={error} lanes={field.lanes} items={field.items(root)} value={(v as { top: string[]; bottom: string[] } | null | undefined) ?? null} onChange={set} />;
     case "video":
       return <VideoField label={field.label} help={field.help} error={error} value={(v as Obj | null | undefined) ?? null} onChange={set} />;
     case "sequence":

@@ -2,6 +2,7 @@ import { COPY_STATUS_FULL, type Field, type Obj } from "./spec";
 import type { SectionKey } from "@/lib/admin/section-meta";
 import { CALIBRATION_OVERVIEW, CALIBRATION_VIEWS, FALLBACK_VIEW, WORLD_ZOOM } from "@/content/lens-world-defaults";
 import { DEFAULT_SELECTION_COUNT } from "@/lib/work-selection";
+import { PHONE_DEFAULTS, PHONE_SPEED } from "@/content/collab-types";
 
 const MIND_IDS = Array.from({ length: 8 }, (_, i) => `mind-0${i + 1}`);
 const cs = (values: string[]) => COPY_STATUS_FULL.filter((o) => values.includes(o.value));
@@ -265,7 +266,7 @@ export const SECTION_FIELDS: Record<SectionKey, Field[]> = {
       kind: "list",
       name: "partners",
       label: "Partner logos",
-      help: "Drag to reorder, or use the arrows. Hidden logos stay here but are left off the website. The arrangement is calculated automatically from the visible logos; with many logos the section grows taller.",
+      help: "Drag to reorder, or use the arrows. Hidden logos stay here but are left off the website. On tablets and desktops the arrangement is calculated automatically from the visible logos; with many logos the section grows taller. On phones the logos run in the two rows set under “On phones”.",
       max: 60,
       hideKey: "visible",
       thumb: (it) => (it.logo && typeof (it.logo as Obj).src === "string" ? ((it.logo as Obj).src as string) : null),
@@ -278,6 +279,36 @@ export const SECTION_FIELDS: Record<SectionKey, Field[]> = {
         { kind: "text", name: "href", label: "Destination link (optional)", nullable: true, placeholder: "https://…", help: "When set, the logo is a real link. Leave empty for a plain logo." },
         { kind: "toggle", name: "visible", label: "Show on the website", onLabel: "Shown", offLabel: "Hidden" },
         { kind: "range", name: "scale", label: "Visual size", min: 50, max: 160, unit: "%", def: 100, preview: "partner", help: "Relative to the automatic size that balances all logos. The layout keeps logos apart whatever you choose." },
+      ],
+    },
+    {
+      kind: "group",
+      name: "phone",
+      label: "On phones",
+      help: "Phones show the logos as two rows drifting in opposite directions, with the red square between them. Visitors can swipe the rows, and a tap on the square spins them. See it with the preview’s Mobile button.",
+      fallback: () => ({ ...PHONE_DEFAULTS }),
+      fields: [
+        {
+          kind: "rows",
+          name: "rows",
+          label: "The two rows",
+          help: "Drag a logo along its row or into the other row. Hidden logos are left out.",
+          lanes: ["Top row (drifts left)", "Bottom row (drifts right)"],
+          items: (root) =>
+            (Array.isArray(root.partners) ? (root.partners as Obj[]) : [])
+              .filter((p) => p.visible !== false && typeof p.id === "string")
+              .map((p) => ({ id: p.id as string, name: str(p, "name", "Logo"), thumb: p.logo && typeof (p.logo as Obj).src === "string" ? ((p.logo as Obj).src as string) : null })),
+        },
+        {
+          kind: "toggle",
+          name: "hold",
+          label: "Scrolling past the logos",
+          onLabel: "Hold the section: the first scroll speeds the logos up, the next one moves on to the contact form",
+          offLabel: "Scroll past normally",
+          help: "With the hold on, the section fills the screen when it is reached. Scrolling up while it holds goes back. Visitors who ask for reduced motion always scroll past normally.",
+        },
+        { kind: "range", name: "drift", label: "Normal speed", min: PHONE_SPEED.drift.min, max: PHONE_SPEED.drift.max, unit: " px/s", def: PHONE_SPEED.drift.def, help: "How fast the rows drift on their own. 0 = still." },
+        { kind: "range", name: "faster", label: "Speed after the first scroll", min: PHONE_SPEED.faster.min, max: PHONE_SPEED.faster.max, unit: " px/s", def: PHONE_SPEED.faster.def, help: "Used while the section holds, after the visitor’s first scroll." },
       ],
     },
   ],

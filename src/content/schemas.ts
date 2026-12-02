@@ -12,7 +12,7 @@ import type {
 } from "./types";
 import type { AllWorkContent, PageBlock, PageCell, ProjectPage, WorkContent, WorkProject } from "./work-types";
 import type { ContactContent, FooterContent } from "./closing-types";
-import { MAGNET_SCALE, PARTNER_SCALE, type CollaborationsContent } from "./collab-types";
+import { MAGNET_SCALE, PARTNER_SCALE, PHONE_SPEED, type CollaborationsContent } from "./collab-types";
 import { WORLD_ZOOM } from "./lens-world-defaults";
 import { MOTION_LIMITS, safeWebsiteUrl, SECTION_LIMIT, WIDTH_LIMITS, type WebsitePresentation } from "./website-presentation";
 
@@ -443,6 +443,14 @@ export const collaborationsSchema: z.ZodType<CollaborationsContent> = z.object({
     )
     .max(60, "At most 60 entries")
     .refine((l) => new Set(l.map((p) => p.id)).size === l.length, "Each entry needs a unique id"),
+  phone: z
+    .object({
+      rows: z.object({ top: z.array(z.string().max(80)).max(60), bottom: z.array(z.string().max(80)).max(60) }).nullable(),
+      drift: z.number().min(PHONE_SPEED.drift.min, `At least ${PHONE_SPEED.drift.min}`).max(PHONE_SPEED.drift.max, `At most ${PHONE_SPEED.drift.max}`),
+      faster: z.number().min(PHONE_SPEED.faster.min, `At least ${PHONE_SPEED.faster.min}`).max(PHONE_SPEED.faster.max, `At most ${PHONE_SPEED.faster.max}`),
+      hold: z.boolean(),
+    })
+    .optional(),
 }) as z.ZodType<CollaborationsContent>;
 
 /** Contact form section: the words around the form. */

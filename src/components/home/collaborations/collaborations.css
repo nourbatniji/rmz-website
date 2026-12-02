@@ -37,3 +37,21 @@
   .cm-field { margin-top: 32px; min-height: 420px; }
   .cm-magnet { font-size: 14px; }
 }
+
+/* Phones (< 768 px): two rows of logos drifting in opposite directions, the square between them (CollabRows). Prefix: cr-.
+   With the hold on, the section fills the screen under the header and the rows sit in its middle. */
+.cr-hold { box-sizing: border-box; min-height: calc(100svh - var(--header-h)); display: flex; flex-direction: column; }
+.cr-hold .cr-wrap { flex: 1; display: flex; flex-direction: column; }
+.cr-field { margin: 32px calc(var(--gutter) * -1) 0; display: flex; flex-direction: column; touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: grab; }
+.cr-hold .cr-field { flex: 1; justify-content: center; }
+.cr-field:active { cursor: grabbing; }
+.cr-row { overflow: hidden; display: flex; align-items: center; will-change: transform; -webkit-mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent); mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent); }
+.cr-track { display: flex; align-items: center; width: max-content; margin: 0; padding: 0; list-style: none; will-change: transform; }
+.cr-item { flex: none; padding-right: 44px; line-height: 0; color: var(--color-cream); }
+.cr-item svg, .cr-item img { display: block; max-width: none; -webkit-user-drag: none; }
+.cr-band { position: relative; height: 100px; display: flex; align-items: center; justify-content: center; }
+.cr-band::before { content: ""; position: absolute; left: var(--gutter); right: var(--gutter); top: 50%; height: 1px; background: rgba(243, 232, 204, 0.14); }
+.cr-sq { position: relative; box-sizing: border-box; width: 52px; height: 52px; padding: 6px; border: 0; display: grid; place-items: center; cursor: pointer; font: 900 14px/1 var(--font-sans); letter-spacing: -0.02em; touch-action: manipulation; -webkit-tap-highlight-color: transparent; will-change: transform; }
+.cr-sq:focus-visible { outline: 1.5px solid var(--color-yellow); outline-offset: 5px; }
+/* held: the page does not scroll while the section takes its two steps */
+html.cm-held, html.cm-held body { overflow: hidden; overscroll-behavior: none; }

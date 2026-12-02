@@ -140,3 +140,18 @@ previous / next strip at the bottom are fixed. Stored as `body.page = { v: 2, bl
 - **Website → Selected work → Projects on the homepage**: which published projects the homepage's Selected work shows, in order (project ids in the `workIntro` section's `selection`; no migration). Automatic until chosen (the first 6 published); "Remove all" keeps it empty; "Back to automatic" returns to the first 6. Unpublished or deleted choices are marked here and skipped on the site.
 - **Website → Other pages → All Work page** (`allWork` section): the heading and an optional introduction of `/work`. Preview: `/admin/preview/work`. The cards, count and filters come from the published projects.
 - **Project → Cover focal point**: where the cover stays in view when it is cropped (All Work on phones, Selected work cards). Saved as `coverFocus` `{ x, y }` (0–1) in the project body; not set = the centre.
+
+## Collaborations on phones
+
+- Phones (< 768 px) show the logos as two rows drifting in opposite directions, with the red square between them. Tablets and desktops keep the magnetic layout.
+- Visitors can swipe the rows sideways; a tap on the square spins them.
+- With "Hold the section" on (the default), the section fills the screen under the header when the visitor scrolls to it:
+  1. It holds, and the logos keep their normal speed.
+  2. The first scroll makes them faster; the page stays.
+  3. The next scroll moves on to the contact form (scrolling up while it holds goes back).
+- The hold only comes from the visitor's own scrolling (mouse wheel, trackpad, finger or keys); a menu link that jumps past never gets stuck on it. Reduced motion: no drift and no hold.
+- Dashboard → Website → Collaborations → "On phones":
+  - The two rows: drag a logo along its row or into the other one (or use its arrow buttons). "Arrange automatically" = first half of the list on top.
+  - Hold on / off, the normal speed and the speed after the first scroll.
+- Saved as `phone` in the section content (`rows`, `drift`, `faster`, `hold`). Content saved before this has no `phone` and uses the defaults.
+- Code: `CollabRows.tsx` (phones), `Collaborations.tsx` (switches layout, magnetic field), `shared.tsx` (logos, square face), `RowsField.tsx` (the two lanes).

@@ -3,7 +3,7 @@ import type { z } from "zod";
 import { devHomepageContent as dev } from "@/content/dev/homepage";
 import { devAllWork, devWorkContent as devWork } from "@/content/dev/work";
 import { devClosingContent, devContactContent } from "@/content/dev/closing";
-import type { CollaborationsContent } from "@/content/collab-types";
+import { PHONE_DEFAULTS, type CollaborationsContent } from "@/content/collab-types";
 import * as s from "@/content/schemas";
 import { SECTION_KEYS, type SectionKey } from "@/lib/admin/section-meta";
 
@@ -70,6 +70,7 @@ export function defaultCollaborations(): CollaborationsContent {
     headingEmphasis: c.headingEmphasis,
     magnet: { label: "RMZ — gather the collaborations", artwork: null, background: "#D52518", artworkColor: "#F3E8CC", tint: false, artworkScale: 100 },
     partners: c.partners.map((p) => ({ id: p.mark, name: p.name, alt: p.name, logo: null, mark: p.mark, href: null, visible: true, scale: 100 })),
+    phone: { ...PHONE_DEFAULTS },
   };
 }
 

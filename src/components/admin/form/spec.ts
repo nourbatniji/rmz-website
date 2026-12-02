@@ -27,6 +27,14 @@ export type Field =
   | (Base & { kind: "sequence"; name: string })
   | (Base & { kind: "strings"; name: string; min?: number; max?: number; fixed?: boolean; placeholder?: string; color?: boolean })
   | (Base & {
+      kind: "rows";
+      name: string;
+      /** The entries that can be placed in the two rows (from the whole section value), in their list order. */
+      items: (root: Obj) => { id: string; name: string; thumb: string | null }[];
+      /** Lane titles, top then bottom. */
+      lanes: [string, string];
+    })
+  | (Base & {
       kind: "group";
       name?: string;
       fields: Field[];
