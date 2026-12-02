@@ -49,7 +49,7 @@ export function VideoField({ label, help, error, value, onChange }: { label: str
               </button>
             )}
           </div>
-          <input id={id} type="text" value={src} placeholder="/media/…, https://… or a YouTube / Google Drive / Instagram link" aria-label={`${label} URL`} onChange={(e) => (e.target.value ? onChange({ src: e.target.value }) : onChange(null))} className={inputCls} />
+          <input id={id} type="text" value={src} placeholder="/media/…, https://… or a YouTube / Google Drive / Instagram / Facebook link" aria-label={`${label} URL`} onChange={(e) => (e.target.value ? onChange({ src: e.target.value }) : onChange(null))} className={inputCls} />
         </div>
       </div>
     </FieldShell>
