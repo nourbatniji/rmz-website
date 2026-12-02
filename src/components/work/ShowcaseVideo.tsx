@@ -1,13 +1,33 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { videoEmbed } from "@/lib/video-embed";
 
 /**
  * The showcase film of a project. With `autoplay` it plays muted and on a loop while it is on screen and pauses when it
  * is scrolled away (browsers only start a video by themselves when it is muted); the controls stay, so a visitor can
- * turn the sound on. Visitors who ask for reduced motion get the plain player.
+ * turn the sound on. Visitors who ask for reduced motion get the plain player. A link to YouTube, Google Drive or Instagram
+ * is shown in that site's own player instead (see videoEmbed).
  */
 export function ShowcaseVideo({ src, poster, autoplay }: { src: string; poster?: string; autoplay?: boolean }) {
+  const embed = videoEmbed(src, { autoplay });
+  if (embed) {
+    return (
+      <iframe
+        className="wk-vid wk-embed"
+        src={embed}
+        title="Video"
+        loading="lazy"
+        allow="autoplay; encrypted-media; picture-in-picture; fullscreen; clipboard-write"
+        allowFullScreen
+        referrerPolicy="strict-origin-when-cross-origin"
+      />
+    );
+  }
+  return <FileVideo src={src} poster={poster} autoplay={autoplay} />;
+}
+
+function FileVideo({ src, poster, autoplay }: { src: string; poster?: string; autoplay?: boolean }) {
   const ref = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
