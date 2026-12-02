@@ -108,11 +108,14 @@ export type MindItem = {
   imagePosition: string;
 };
 
-/** Minds: exactly eight columns, one open at a time. Order = array order. */
+/** Upper bound only to keep a runaway list in check — the Minds design has NO fixed count (extra minds extend sideways). */
+export const MINDS_MAX = 60;
+
+/** Minds: any number of columns (0…MINDS_MAX), one open at a time. Order = array order. Beyond the approved eight, extra columns extend sideways. */
 export type MindsContent = {
   /** Accessible (visually hidden) section heading. */
   label: string;
-  /** Id of the column open on first render. */
+  /** Id of the column open on first render. Empty or unknown → the first column. */
   initialOpenId: string;
   items: MindItem[];
 };

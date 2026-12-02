@@ -1,10 +1,24 @@
-/* Minds — eight columns of minds/team members (formerly the service fins; canvas "HOME - MINDS SECTION"). Scoped with .minds- / .mind-. */
+/* Minds — columns of minds/team members (formerly the service fins; canvas "HOME - MINDS SECTION"). Scoped with .minds- / .mind-.
+   Any number of members: the approved eight fill the width; extra members continue sideways inside .minds-scroller (the section never grows taller). */
 /* Continuous red with the Services lens above (no shadow or gradient at the junction). The gaps BETWEEN columns stay dark: the list itself is dark. */
 .minds-root { position: relative; background: #d52518; color: #f3e8cc; overflow: hidden; padding-top: 40px; } /* flat breathing space above the columns (same red as the lens); nothing below them */
 
 /* ── Mobile / tablet (<1024px): vertical accordion — PENDING DESIGN REVIEW ───────────────── */
-.minds-stage { position: relative; padding: 0 var(--gutter); } /* no top/bottom padding: the section ends at the list */
-.minds-list { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; background: #0f0f0e; }
+.minds-empty { display: block; height: 0; } /* no members: only the #minds anchor remains */
+/* The stage is the size reference (container units = the section's full width); the scroller is the only thing that scrolls sideways.
+   Its overflow stays inside the section; vertical wheel/touch over it scrolls the page as usual (it can't scroll vertically itself). */
+.minds-stage { position: relative; container-type: inline-size; } /* no top/bottom padding: the section ends at the list */
+.minds-scroller { overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; scroll-padding-inline: var(--gutter); }
+.minds-scroller::-webkit-scrollbar { display: none; }
+/* Mobile: pages of up to eight accordion rows, side by side; the gutters are the track's own padding. One page = the original accordion. */
+.minds-list { display: flex; align-items: flex-start; gap: 10px; width: max-content; margin: 0; padding: 0 var(--gutter); }
+.minds-page { flex: none; width: calc(100cqw - 2 * var(--gutter)); display: flex; flex-direction: column; gap: 10px; background: #0f0f0e; }
+/* Several pages: each is a little narrower so a sliver of the next one shows at the edge; swipes settle on a page. */
+@media (max-width: 1023.98px) {
+  .minds-root[data-paged] .minds-scroller { scroll-snap-type: x mandatory; }
+  .minds-root[data-paged] .minds-page { width: calc(100cqw - 2 * var(--gutter) - 30px); scroll-snap-align: start; }
+  .minds-root[data-paged] .minds-list { padding-inline-end: calc(var(--gutter) + 40px); } /* the last page can settle in the same place as the first */
+}
 .mind { position: relative; overflow: hidden; background: #f3e8cc; transition: opacity 0.45s cubic-bezier(0.25, 0.85, 0.3, 1) calc(var(--i, 0) * 35ms), translate 0.45s cubic-bezier(0.25, 0.85, 0.3, 1) calc(var(--i, 0) * 35ms); } /* no drop shadow: nothing dark bleeds onto the red */
 .mind:has(.mind-cover:focus-visible) { outline: 2px solid #ffca26; outline-offset: -2px; }
 .mind-cover {
@@ -41,15 +55,22 @@
 @media (min-width: 1024px) {
   .minds-root { padding-top: 80px; }
   .minds-stage { width: 100%; height: 760px; margin: 0; padding: 0; } /* full viewport width, exactly as tall as the columns */
+  .minds-scroller { height: 100%; scroll-padding-inline: 0; scroll-snap-type: none; }
   .minds-list {
-    /* Eight columns share the FULL width (container units, so every child resolves against the list): the open column is 520 px
-       (42 % of the width on narrower screens); the other seven share what is left after the gaps. The last column's right edge
-       is always exactly the list's right edge — flush, no overflow, open or closed. */
-    container-type: inline-size;
-    --gap: 10px; --open: min(520px, 42cqw);
-    --shut: calc((100cqw - var(--gap) * (var(--n) - 1) - var(--open)) / (var(--n) - 1));
-    position: absolute; left: 0; right: 0; top: 0; height: 760px; display: block;
+    /* Sizes come from the APPROVED composition: --ref (8) columns fill the full width (100cqw = the stage = the viewport): the open column is
+       520 px (42 % of the width on narrower screens), the closed ones share the rest after the gaps (--shut-ref). Fewer members share the
+       whole width the same way (--shut-fill, never narrower than the reference), so the last column is flush with the right edge. More members
+       keep the reference sizes and the track simply gets wider than the screen — it scrolls sideways; nothing gets taller. With more than
+       eight, --peek (36 px) is kept free at the right edge so a sliver of the next column shows. Every column's left/width derive from these. */
+    --gap: 10px; --open: min(520px, 42cqw); --ref: 8; --peek: 0px;
+    --shut-ref: calc((100cqw - var(--peek) - var(--gap) * (var(--ref) - 1) - var(--open)) / (var(--ref) - 1));
+    --shut-fill: calc((100cqw - var(--gap) * (var(--n) - 1) - var(--open)) / var(--nf));
+    --shut: max(var(--shut-ref), var(--shut-fill));
+    position: relative; display: block; padding: 0; height: 760px; background: #0f0f0e;
+    width: calc(var(--n) * (var(--shut) + var(--gap)) - var(--gap) + var(--open) - var(--shut));
   }
+  .minds-root[data-wide] .minds-list { --peek: 36px; }
+  .minds-page { display: contents; } /* desktop: every column is positioned against the track */
   .mind {
     position: absolute; top: 0; height: 100%; left: var(--l); width: var(--w); z-index: 4; cursor: pointer;
     transition: left 0.7s cubic-bezier(0.2, 0.8, 0.2, 1), width 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -89,6 +110,31 @@
 .minds-root[data-entrance="instant"] .mind { transition: none !important; }
 @media (max-width: 1023.98px) { .minds-root { padding-bottom: 40px; } } /* phone / tablet: the same red band under the last mind as above the first */
 
+/* ── Side controls + "more to the side" hint: in the flat red space above the columns, right-aligned; only rendered visible when the track overflows. ── */
+.minds-bar { position: absolute; top: 0; right: var(--gutter); z-index: 6; height: 40px; display: flex; align-items: center; gap: 12px; }
+.minds-bar[hidden] { display: none; }
+.minds-nav {
+  position: relative; display: inline-grid; place-items: center; width: 30px; height: 30px; padding: 0; border-radius: 50%;
+  border: 1px solid rgba(243, 232, 204, 0.6); background: transparent; color: #f3e8cc; cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease, opacity 0.2s ease;
+}
+.minds-nav::after { content: ""; position: absolute; inset: -6px; } /* ≥ 42 px touch target without a bigger visual */
+.minds-nav[aria-disabled="true"] { opacity: 0.35; cursor: default; }
+.minds-nav:focus-visible { outline: 2px solid #ffca26; outline-offset: 2px; }
+@media (hover: hover) { .minds-nav:not([aria-disabled="true"]):hover { background: #f3e8cc; color: #d52518; } }
+.minds-hint { display: inline-flex; align-items: center; gap: 6px; margin-right: 2px; color: #f3e8cc; font-size: 11px; pointer-events: none;
+  opacity: 0; translate: 8px 0; transition: opacity 0.5s ease, translate 0.6s cubic-bezier(0.25, 0.85, 0.3, 1); }
+.minds-hint[data-state="on"] { opacity: 1; translate: 0 0; }
+.minds-hint[data-state="on"] .minds-hint-arrow { animation: minds-nudge 1.1s ease-in-out 0.5s 3; }
+.minds-hint-arrow { display: inline-block; }
+@keyframes minds-nudge { 0%, 100% { translate: 0 0; } 50% { translate: 4px 0; } }
+@media (min-width: 1024px) {
+  .minds-bar { height: 80px; gap: 10px; }
+  .minds-nav { width: 36px; height: 36px; }
+  .minds-nav::after { inset: -4px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .mind, .mind-cover, .mind-plate, .mind-icon::before, .mind-icon::after, .mind-title { transition: none !important; }
+  .mind, .mind-cover, .mind-plate, .mind-icon::before, .mind-icon::after, .mind-title, .minds-nav, .minds-hint { transition: none !important; }
+  .minds-hint-arrow { animation: none !important; }
 }

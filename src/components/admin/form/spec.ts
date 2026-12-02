@@ -8,7 +8,8 @@ export type Option = { value: string; label: string };
 export type Field =
   | (Base & { kind: "text"; name: string; multiline?: boolean; rows?: number; nullable?: boolean; readOnly?: boolean; placeholder?: string })
   | (Base & { kind: "color"; name: string })
-  | (Base & { kind: "select"; name: string; options: Option[] })
+  /** `options` may be computed from the object the field belongs to (e.g. "which member opens first" lists the current members). */
+  | (Base & { kind: "select"; name: string; options: Option[] | ((value: Obj) => Option[]) })
   | (Base & { kind: "image"; name: string; /** The image has no alt box of its own (the entry has a separate alt-text field). */ noAlt?: boolean })
   | (Base & { kind: "toggle"; name: string; onLabel?: string; offLabel?: string })
   /** Project ids, in order, chosen from the dashboard's projects (homepage Selected work). null = automatic (the first `defaultCount` published). */
@@ -55,7 +56,8 @@ export type Field =
       thumb?: (item: Obj) => string | null;
       /** Name of a boolean field: when false the row is shown dimmed with a "Hidden" tag and gets a quick Hide/Show button. */
       hideKey?: string;
-      blank?: () => Obj;
+      /** A new item; receives the current items (e.g. to number it after the last one). */
+      blank?: (items: Obj[]) => Obj;
     });
 
 export const COPY_STATUS_FULL: Option[] = [
