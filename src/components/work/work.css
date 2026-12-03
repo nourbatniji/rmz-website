@@ -131,9 +131,15 @@
 .wk-cell-text.wk-ts-l { font-size: clamp(18px, 1.45vw, 23px); line-height: 1.5; }
 .wk-cell-text.wk-ts-xl { font-size: clamp(22px, 2vw, 32px); line-height: 1.35; }
 .wk-film > .wk-nm { position: absolute; left: 14px; bottom: 12px; }
+/* The closing section (previous / all work / start a project, then the next project): well apart from the last block on desktop, closer on phones. */
+.wk-end { margin-top: 160px; padding-bottom: 96px; }
 .wk-next { background: var(--color-cream); color: var(--color-ink) !important; padding: 32px; align-items: center; row-gap: 24px; display: grid; }
 .wk-next:hover .wk-ph { transform: scale(1.02); }
 .wk-next .wk-ph { transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); }
+/* The next project's name: its usual size, but never so large that its longest word (--wk-nem, its width in em) runs past its half of the card. */
+.wk-next { --wk-ncol: calc((100cqw - 2 * var(--gutter) - 88px) / 2); } /* the name's half of the card: page less gutters, card padding (64px) and the grid gap (24px), halved */
+.wk-next .wk-nk { font-size: clamp(28px, min(7.5cqw, calc(var(--wk-ncol) / var(--wk-nem, 6))), 112px); }
+.wk-next .wk-nk.wk-nk-sm { font-size: clamp(24px, min(4.4cqw, calc(var(--wk-ncol) / var(--wk-nem, 6))), 68px); }
 
 /* ── Scroll motion (ProjectMotion adds .wk-gsap; GSAP owns the reveals, so the CSS-only ones step aside) ── */
 .wk-gsap .wk-rv, .wk-gsap .wk-hero, .wk-gsap .wk-in { animation: none; }
@@ -175,6 +181,19 @@
   .wk-col { min-height: 128px; }
   .wk-col-n { font-size: 20px; }
       .wk-next { padding: 20px; }
+      .wk-end { margin-top: 56px; padding-bottom: 64px; }
+      .wk-play { width: 56px; height: 56px; } /* the red play button, a size down on phones */
+      .wk-play > svg { width: 18px; height: 18px; }
+      /* Phones: the three links under the page are one set. Previous across the top, then all work and start a project side by side;
+         all the same height and type. A long previous name is cut with an ellipsis rather than wrapping. */
+      .wk-end-bar { display: grid !important; grid-template-columns: 1fr 1fr; gap: 10px !important; }
+      .wk-end-bar > .wk-chip, .wk-end-bar > .wk-cta { height: 44px; min-width: 0; padding: 0 10px; justify-content: center; font-size: 11px; font-weight: 700; letter-spacing: 0.1em; }
+      .wk-end-bar > :first-child { grid-column: 1 / -1; display: block; line-height: 42px; text-align: center; overflow: hidden; text-overflow: ellipsis; }
+      /* Phones: a compact card. The name is set smaller (at most 30px, less if its longest word needs it), the picture a little flatter. */
+      .wk-next .wk-nk, .wk-next .wk-nk.wk-nk-sm { font-size: clamp(20px, calc((100cqw - 2 * var(--gutter) - 40px) / var(--wk-nem, 6)), 30px); line-height: 0.95; margin-top: 10px !important; }
+      .wk-next .wk-nk + .wk-nm { margin-top: 12px !important; font-size: 10px !important; }
+      .wk-next .wk-ph { aspect-ratio: 16 / 9 !important; }
+      .wk-g12.wk-next > * + * { margin-top: 20px !important; }
 }
 /* Phone / tablet: no pinning — the section scrolls like any other and the cards move by a finger swipe or the arrows (WorkArchive: swipeMode). */
 @media (min-width: 1024px) { .wk-mob { display: none !important; } }

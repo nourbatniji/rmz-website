@@ -32,7 +32,7 @@ const TITLE_EM: Record<string, number> = {
 /** The title's width in em, with a little room to spare; characters not in the table count as wide ones. */
 const titleEm = (name: string) => Math.max(1, [...name.toUpperCase()].reduce((sum, c) => sum + (TITLE_EM[c] ?? 0.75), 0) * 1.02);
 /** The widest single word of the title, in em: a title that wraps is never sized so that one word runs past the row. */
-const wordEm = (name: string) => Math.max(1, ...name.split(/\s+/).filter(Boolean).map(titleEm));
+export const wordEm = (name: string) => Math.max(1, ...name.split(/\s+/).filter(Boolean).map(titleEm));
 /** With the summary off the title has the whole row. A name wider than this (in em) keeps the usual size and wraps. */
 const WRAP_EM = 13;
 
