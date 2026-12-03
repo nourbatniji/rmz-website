@@ -303,6 +303,8 @@ const blockBase = {
   hidden: z.boolean().optional(),
   width: z.enum(["narrow", "container", "wide", "full"]).optional(),
   space: z.enum(["none", "s", "m", "l", "xl"]).optional(),
+  spacePhone: z.enum(["none", "s", "m", "l", "xl"]).optional(),
+  bleedPhone: z.boolean().optional(),
   background: z.enum(["none", "cream", "red", "yellow"]).optional(),
   mobile: z.enum(["stack", "swipe", "hide"]).optional(),
   motion: z.enum(["auto", "none"]).optional(),
@@ -321,7 +323,7 @@ const textParts = {
 const flow = z.enum(["start", "center", "end"]).optional();
 export const pageBlockSchema: z.ZodType<PageBlock> = z.discriminatedUnion("type", [
   z.object({ ...blockBase, type: z.literal("title"), tag: text.max(600).optional(), showNumber: z.boolean().optional(), showDiscipline: z.boolean().optional(), summary: text.max(4000).optional(), summaryPlace: z.enum(["beside", "below", "none"]).optional() }),
-  z.object({ ...blockBase, type: z.literal("facts"), items: z.array(z.object({ label: text.max(60), value: text.max(600), accent: z.boolean().optional() })).max(12), columns: z.string().regex(/^(1[0-2]|[1-9])(-(1[0-2]|[1-9])){0,11}$/, "Use spans like 3-4-2-3").optional() }),
+  z.object({ ...blockBase, type: z.literal("facts"), items: z.array(z.object({ label: text.max(60), value: text.max(600), accent: z.boolean().optional() })).max(12), columns: z.string().regex(/^(1[0-2]|[1-9])(-(1[0-2]|[1-9])){0,11}$/, "Use spans like 3-4-2-3").optional(), phoneColumns: z.union([z.literal(1), z.literal(2)]).optional() }),
   z.object({
     ...blockBase,
     type: z.literal("row"),

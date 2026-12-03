@@ -75,10 +75,19 @@ export const WIDTHS: { value: NonNullable<PageBlock["width"]>; label: string; hi
 ];
 export const SPACES: { value: BlockSpace; label: string; hint: string }[] = [
   { value: "none", label: "None", hint: "Touches the block above" },
-  { value: "s", label: "S", hint: "24px" },
-  { value: "m", label: "M", hint: "40px" },
-  { value: "l", label: "L", hint: "64px (40 on phones)" },
-  { value: "xl", label: "XL", hint: "120px (64 on phones): a new section" },
+  { value: "s", label: "S", hint: "24px (16 on phones)" },
+  { value: "m", label: "M", hint: "40px (28 on phones)" },
+  { value: "l", label: "L", hint: "64px (32 on phones)" },
+  { value: "xl", label: "XL", hint: "120px (48 on phones): a new section" },
+];
+/** Space above on phones and tablets: "auto" follows the desktop choice (at its phone size). */
+export const PHONE_SPACES: { value: BlockSpace | "auto"; label: string; hint: string }[] = [
+  { value: "auto", label: "Same as desktop", hint: "The desktop choice, at its phone size" },
+  { value: "none", label: "None", hint: "Touches the block above" },
+  { value: "s", label: "S", hint: "16px" },
+  { value: "m", label: "M", hint: "28px" },
+  { value: "l", label: "L", hint: "32px" },
+  { value: "xl", label: "XL", hint: "48px" },
 ];
 export const BACKGROUNDS: { value: NonNullable<PageBlock["background"]>; label: string; swatch: string }[] = [
   { value: "none", label: "Page (black)", swatch: "#0F0F0E" },

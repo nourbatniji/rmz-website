@@ -238,8 +238,24 @@
 .wk-row-cap { margin-top: 24px; opacity: 0.7; }
 .wk-bk-hint { padding: 28px 20px; border: 1px dashed rgb(243 232 204 / 0.35); text-align: center; opacity: 0.75; }
 @media (max-width: 1023px) {
-  .wk-bk[data-sp="l"] { --bk-sp: 40px; }
-  .wk-bk[data-sp="xl"] { --bk-sp: 64px; }
+  .wk-bk[data-sp="s"] { --bk-sp: 16px; }
+  .wk-bk[data-sp="m"] { --bk-sp: 28px; }
+  .wk-bk[data-sp="l"] { --bk-sp: 32px; }
+  .wk-bk[data-sp="xl"] { --bk-sp: 48px; }
+  /* "Space above on phones" from the dashboard (data-spm) wins over the desktop choice. */
+  .wk-bk[data-spm="none"] { --bk-sp: 0px; }
+  .wk-bk[data-spm="s"] { --bk-sp: 16px; }
+  .wk-bk[data-spm="m"] { --bk-sp: 28px; }
+  .wk-bk[data-spm="l"] { --bk-sp: 32px; }
+  .wk-bk[data-spm="xl"] { --bk-sp: 48px; }
+  /* Phones: a tighter page top. Less room under the header, the name closer to its line, and the facts two to a row instead of one per row. */
+  .wk-top { padding-top: calc(var(--header-h) + 4px); }
+  .wk-bk[data-type="title"] .wk-title { margin-top: 10px !important; }
+  .wk-bk[data-type="facts"]:not([data-fcols="1"]) .wk-g12 { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 18px !important; }
+  .wk-bk[data-type="facts"]:not([data-fcols="1"]) .wk-g12 > * { margin-top: 0 !important; grid-column: auto !important; }
+  .wk-bk[data-type="facts"][data-fcols="1"] .wk-g12 > * + * { margin-top: 16px !important; }
+  .wk-bk[data-type="facts"] .wk-meta { padding-top: 10px; }
+  .wk-bk[data-type="facts"] .wk-meta .wk-nl { font-size: 15px; margin-top: 4px !important; }
   .wk-bk[data-bg] { padding-block: 40px; }
   .wk-bk[data-w="wide"] > .wk-bk-c, .wk-bk[data-w="narrow"] > .wk-bk-c, .wk-bk[data-w="narrow"] > .wk-bk-h { padding-inline: var(--gutter); }
   .wk-cell-x { display: none; }
@@ -247,6 +263,11 @@
   .wk-row { display: flex; flex-direction: column; gap: 24px; align-items: stretch !important; }
   .wk-row > * { grid-column: auto !important; }
   .wk-row .wk-ph, .wk-row .wk-film { aspect-ratio: var(--cr) !important; }
+  /* Phones: pictures and films run to the screen edges (no side margin); text keeps the page margin. A full-width block has no margin to undo. */
+  .wk-bk:not([data-w="full"]):not([data-bleed="off"]) .wk-row:not([data-m="swipe"]) > :is(.wk-ph, .wk-film, .wk-drop),
+  .wk-bk:not([data-w="full"]):not([data-bleed="off"]) .wk-bk-c > .wk-g12 > :is(.wk-ph, .wk-film, .wk-drop) { margin-inline: calc(var(--gutter) * -1); }
+  .wk-bk:not([data-w="full"]):not([data-bleed="off"]) .wk-row:not([data-m="swipe"]) > :is(.wk-ph, .wk-film),
+  .wk-bk:not([data-w="full"]):not([data-bleed="off"]) .wk-bk-c > .wk-g12 > :is(.wk-ph, .wk-film) { border-inline: 0; }
   .wk-row[data-m="swipe"] { flex-direction: row; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin-inline: calc(var(--gutter) * -1); padding-inline: var(--gutter); scroll-padding-inline: var(--gutter); }
   .wk-bk[data-w="full"] .wk-row[data-m="swipe"] { margin-inline: 0; padding-inline: 0; scroll-padding-inline: 0; }
   .wk-row[data-m="swipe"]::-webkit-scrollbar { display: none; }
