@@ -27,6 +27,8 @@
 .sh-link:hover::after, .sh-link:focus-visible::after { transform: scaleX(1); }
 .sh-link[aria-current]::before { content: ""; position: absolute; left: 50%; bottom: 5px; width: 14px; height: 2px; margin-left: -7px; background: var(--color-red); }
 .sh-end .sh-link[aria-current]::before { left: calc(50% - 8px); }
+/* the current section keeps only its red marker: no cream hover/focus line on top of it */
+.sh-link[aria-current]::after { display: none; }
 .sh-arrow { flex: none; }
 .sh-link:hover .sh-arrow, .sh-link:focus-visible .sh-arrow { transform: translate(1.5px, -1.5px); }
 
