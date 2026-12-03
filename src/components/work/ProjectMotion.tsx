@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 
@@ -16,8 +16,11 @@ const REPLAY = "play none none none"; // plays once when the element arrives fro
 const TEXT = ".wk-nm, .wk-stmt, .wk-nl, .wk-nk, .wk-list > div, .wk-meta, .wk-sw, .wk-film, .wk-chip, .wk-cta, .wk-rule";
 
 export function ProjectMotion() {
+  // The page this instance belongs to. Next keeps pages already visited mounted but hidden, so `document.querySelector(".wk")` can return
+  // another (hidden) project page, or the homepage's Selected work, and then this page never animates. The marker sits inside its own .wk.
+  const marker = useRef<HTMLSpanElement>(null);
   useIsoLayoutEffect(() => {
-    const root = document.querySelector<HTMLElement>(".wk");
+    const root = marker.current?.closest<HTMLElement>(".wk");
     if (!root) return;
     gsap.registerPlugin(ScrollTrigger);
     const mm = gsap.matchMedia();
@@ -103,5 +106,5 @@ export function ProjectMotion() {
     return () => mm.revert();
   }, []);
 
-  return null;
+  return <span ref={marker} hidden />;
 }
