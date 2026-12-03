@@ -13,15 +13,40 @@ import { videoEmbed, videoThumb } from "@/lib/video-embed";
  * frame and the site's red play button. A click swaps in the real player and starts it. An embedded film is loaded only then,
  * so a page of reels does not load a dozen players up front. A link with no cover and no still of its own (Drive, Instagram,
  * Facebook without a cover) shows its player straight away, as before.
+ *
+ * Leaving the page stops the film. The site keeps the page it left mounted but hidden (so going back is instant), which would
+ * otherwise leave a film playing out of sight: when the page is hidden its embedded player is unloaded and a file is paused, and
+ * on coming back an opened film shows its cover again.
  */
 export function ShowcaseVideo({ src, poster, autoplay }: { src: string; poster?: string; autoplay?: boolean }) {
   const [open, setOpen] = useState(false);
+  const frame = useRef<HTMLIFrameElement>(null);
+  useEffect(() => {
+    // Runs when the page is shown (again); its clean-up runs when the page is hidden or left.
+    const f = frame.current;
+    if (f?.dataset.left) {
+      delete f.dataset.left;
+      f.src = f.dataset.src ?? f.src;
+    }
+    return () => {
+      if (!f) return;
+      f.dataset.src = f.src;
+      f.dataset.left = "1";
+      f.src = "about:blank";
+    };
+  }, [open]);
+  useEffect(() => {
+    // An opened film goes back to its cover when its page is hidden or left, so coming back shows the cover, not a dead player.
+    if (!open) return;
+    return () => setOpen(false);
+  }, [open]);
   const embed = videoEmbed(src, { autoplay });
   if (embed) {
     const still = poster || videoThumb(src);
     if (autoplay || !still || open) {
       return (
         <iframe
+          ref={frame}
           className="wk-vid wk-embed"
           src={open ? (videoEmbed(src, { start: true }) ?? embed) : embed}
           title="Video"
@@ -63,6 +88,15 @@ function PlayCover({ still, onPlay }: { still?: string | null; onPlay: () => voi
 function FileVideo({ src, poster, autoplay }: { src: string; poster?: string; autoplay?: boolean }) {
   const ref = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
+
+  useEffect(() => {
+    // Leaving the page (or it being hidden) pauses the film and puts the cover back.
+    const v = ref.current;
+    return () => {
+      v?.pause();
+      setPlaying(false);
+    };
+  }, []);
 
   useEffect(() => {
     const v = ref.current;
