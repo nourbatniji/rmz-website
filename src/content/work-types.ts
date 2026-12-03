@@ -55,7 +55,7 @@ export type BlockBase = {
   space?: BlockSpace;
   /** Space above on phones and tablets (< 1024px), the same steps at their phone sizes. Missing = follows `space`. */
   spacePhone?: BlockSpace;
-  /** Phones and tablets: pictures and films run to the screen edges. false = they keep the page margins. Missing = true. */
+  /** Phones and tablets: the block's pictures run to the screen edges (videos and text keep the page margins). Missing = off. */
   bleedPhone?: boolean;
   /** A band of colour behind the block. Missing = the page's black. */
   background?: "none" | "cream" | "red" | "yellow";
