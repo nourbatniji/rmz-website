@@ -649,7 +649,7 @@ export function BlockEditor({ block: b, n, onChange, onActive, flashId, errors, 
                   onPick={(v) => set({ spacePhone: v === "auto" ? undefined : v })}
                 />
                 {(b.type === "row" || b.type === "gallery" || b.type === "split") && b.mobile !== "swipe" && (b.width ?? "container") !== "full" && (
-                  <Check label="Pictures and videos edge to edge on phones" checked={b.bleedPhone !== false} onChange={(v) => set({ bleedPhone: v ? undefined : false })} />
+                  <Check label="Pictures edge to edge on phones" checked={!!b.bleedPhone} onChange={(v) => set({ bleedPhone: v || undefined })} />
                 )}
                 {b.type === "facts" && (
                   <Choice label="Facts on phones" value={b.phoneColumns ?? 2} options={[{ value: 2, label: "Two to a row" }, { value: 1, label: "One per row" }]} onPick={(v) => set({ phoneColumns: v === 2 ? undefined : 1 })} />

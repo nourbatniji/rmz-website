@@ -97,7 +97,7 @@ previous / next strip at the bottom are fixed. Stored as `body.page = { v: 2, bl
   a picture under another, browser-window and phone frames. Every block: width (narrow / grid / wide / full bleed), space above
   (0 · 24 · 40 · 64 · 120; on phones 0 · 16 · 28 · 32 · 48), colour band, phones (stack / swipe / hide), motion (animated / still), heading (numbered, left or above).
   Phones also have their own settings (More tab): space above on phones (`spacePhone`; not set = the desktop choice at its phone size),
-  pictures and videos edge to edge on phones (`bleedPhone`, rows, galleries and picture + text; not set = on), and facts per row on phones
+  pictures edge to edge on phones (`bleedPhone`, rows, galleries and picture + text; videos keep the margins; not set = off), and facts per row on phones
   (`phoneColumns` 1 or 2 on a facts block; not set = 2).
 - **Project details** (name, category, slug, discipline, client, services, year, summary, cover picture, palette) feed the archive cards and the
   Title / Facts blocks. Facts and texts can use `{client}`, `{services}`, `{year}`, `{discipline}`, `{about}`, `{status}`.

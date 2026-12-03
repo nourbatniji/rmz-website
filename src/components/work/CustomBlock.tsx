@@ -235,7 +235,7 @@ export function PageBlockView({ b, p, num, editing, websiteFocus = null }: { b: 
       data-w={b.width ?? "container"}
       data-sp={b.space ?? "xl"}
       data-spm={b.spacePhone}
-      data-bleed={b.bleedPhone === false ? "off" : undefined}
+      data-bleed={b.bleedPhone ? "on" : undefined}
       data-fcols={b.type === "facts" && b.phoneColumns === 1 ? "1" : undefined}
       data-bg={b.background && b.background !== "none" ? b.background : undefined}
       data-motion={b.motion === "none" ? "none" : undefined}

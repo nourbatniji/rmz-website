@@ -263,11 +263,10 @@
   .wk-row { display: flex; flex-direction: column; gap: 24px; align-items: stretch !important; }
   .wk-row > * { grid-column: auto !important; }
   .wk-row .wk-ph, .wk-row .wk-film { aspect-ratio: var(--cr) !important; }
-  /* Phones: pictures and films run to the screen edges (no side margin); text keeps the page margin. A full-width block has no margin to undo. */
-  .wk-bk:not([data-w="full"]):not([data-bleed="off"]) .wk-row:not([data-m="swipe"]) > :is(.wk-ph, .wk-film, .wk-drop),
-  .wk-bk:not([data-w="full"]):not([data-bleed="off"]) .wk-bk-c > .wk-g12 > :is(.wk-ph, .wk-film, .wk-drop) { margin-inline: calc(var(--gutter) * -1); }
-  .wk-bk:not([data-w="full"]):not([data-bleed="off"]) .wk-row:not([data-m="swipe"]) > :is(.wk-ph, .wk-film),
-  .wk-bk:not([data-w="full"]):not([data-bleed="off"]) .wk-bk-c > .wk-g12 > :is(.wk-ph, .wk-film) { border-inline: 0; }
+  /* Phones: a block set to "Pictures edge to edge on phones" (data-bleed) runs its pictures to the screen edges; its videos and text keep
+     the page margin. A full-width block has no margin to undo. */
+  .wk-bk[data-bleed="on"]:not([data-w="full"]) .wk-row:not([data-m="swipe"]) > :is(.wk-ph, .wk-drop:has(> .wk-ph)),
+  .wk-bk[data-bleed="on"]:not([data-w="full"]) .wk-bk-c > .wk-g12 > :is(.wk-ph, .wk-drop:has(> .wk-ph)) { margin-inline: calc(var(--gutter) * -1); }
   .wk-row[data-m="swipe"] { flex-direction: row; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin-inline: calc(var(--gutter) * -1); padding-inline: var(--gutter); scroll-padding-inline: var(--gutter); }
   .wk-bk[data-w="full"] .wk-row[data-m="swipe"] { margin-inline: 0; padding-inline: 0; scroll-padding-inline: 0; }
   .wk-row[data-m="swipe"]::-webkit-scrollbar { display: none; }
