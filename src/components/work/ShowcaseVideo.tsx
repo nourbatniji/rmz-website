@@ -1,34 +1,68 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { videoEmbed } from "@/lib/video-embed";
+import { useEffect, useRef, useState } from "react";
+import { videoEmbed, videoThumb } from "@/lib/video-embed";
 
 /**
  * The showcase film of a project. With `autoplay` it plays muted and on a loop while it is on screen and pauses when it
  * is scrolled away (browsers only start a video by themselves when it is muted); the controls stay, so a visitor can
  * turn the sound on. Visitors who ask for reduced motion get the plain player. A link to YouTube, Google Drive, Instagram or Facebook
  * is shown in that site's own player instead (see videoEmbed).
+ *
+ * Without `autoplay`, every film looks the same before it plays, whatever it is or where it is hosted: its cover filling the
+ * frame and the site's red play button. A click swaps in the real player and starts it. An embedded film is loaded only then,
+ * so a page of reels does not load a dozen players up front. A link with no cover and no still of its own (Drive, Instagram,
+ * Facebook without a cover) shows its player straight away, as before.
  */
 export function ShowcaseVideo({ src, poster, autoplay }: { src: string; poster?: string; autoplay?: boolean }) {
+  const [open, setOpen] = useState(false);
   const embed = videoEmbed(src, { autoplay });
   if (embed) {
-    return (
-      <iframe
-        className="wk-vid wk-embed"
-        src={embed}
-        title="Video"
-        loading="lazy"
-        allow="autoplay; encrypted-media; picture-in-picture; fullscreen; clipboard-write"
-        allowFullScreen
-        referrerPolicy="strict-origin-when-cross-origin"
-      />
-    );
+    const still = poster || videoThumb(src);
+    if (autoplay || !still || open) {
+      return (
+        <iframe
+          className="wk-vid wk-embed"
+          src={open ? (videoEmbed(src, { start: true }) ?? embed) : embed}
+          title="Video"
+          loading={open ? undefined : "lazy"}
+          allow="autoplay; encrypted-media; picture-in-picture; fullscreen; clipboard-write"
+          allowFullScreen
+          referrerPolicy="strict-origin-when-cross-origin"
+        />
+      );
+    }
+    return <PlayCover still={still} onPlay={() => setOpen(true)} />;
   }
   return <FileVideo src={src} poster={poster} autoplay={autoplay} />;
 }
 
+/** The cover and the red play button shown over a film until it is played. */
+function PlayCover({ still, onPlay }: { still?: string | null; onPlay: () => void }) {
+  return (
+    <button type="button" className="wk-cover-btn" onClick={onPlay} aria-label="Play video">
+      {still && (
+        // eslint-disable-next-line @next/next/no-img-element -- the cover fills a frame sized by its own shape
+        <img
+          className="wk-film-cover"
+          src={still}
+          alt=""
+          onError={(e) => {
+            const img = e.currentTarget;
+            if (img.src.includes("/maxresdefault.")) img.src = img.src.replace("/maxresdefault.", "/hqdefault.");
+          }}
+        />
+      )}
+      <span className="wk-play" aria-hidden="true">
+        <svg width="26" height="26" viewBox="0 0 14 14"><path d="M2 1 L13 7 L2 13 Z" fill="#F3E8CC" /></svg>
+      </span>
+    </button>
+  );
+}
+
 function FileVideo({ src, poster, autoplay }: { src: string; poster?: string; autoplay?: boolean }) {
   const ref = useRef<HTMLVideoElement>(null);
+  const [playing, setPlaying] = useState(false);
 
   useEffect(() => {
     const v = ref.current;
@@ -48,5 +82,19 @@ function FileVideo({ src, poster, autoplay }: { src: string; poster?: string; au
 
   // Start a quarter-second in, so the still shown before it plays is a real picture and not the black first frame many reels open on.
   const shown = src.includes("#") ? src : `${src}#t=0.25`;
-  return <video ref={ref} className="wk-vid" src={shown} poster={poster} controls playsInline preload="metadata" muted={!!autoplay} loop={!!autoplay} />;
+  const covered = !autoplay && !playing;
+  return (
+    <>
+      <video ref={ref} className="wk-vid" src={shown} poster={poster} controls={!covered} playsInline preload="metadata" muted={!!autoplay} loop={!!autoplay} />
+      {covered && (
+        <PlayCover
+          still={poster}
+          onPlay={() => {
+            setPlaying(true);
+            void ref.current?.play().catch(() => {});
+          }}
+        />
+      )}
+    </>
+  );
 }

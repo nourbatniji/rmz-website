@@ -7,8 +7,11 @@
  * - Google Drive: /file/d/<id>/… or open?id=<id> (the file must be shared with "Anyone with the link").
  * - Instagram: /reel/<id>, /reels/<id>, /p/<id>, /tv/<id>.
  * - Facebook: /reel/<id>, /watch?v=<id>, /<page>/videos/<id>, /share/r|v/<id>, fb.watch/<id> (the video must be public).
+ *
+ * `autoplay`: plays muted and loops (a film that runs by itself). `start`: plays as soon as the player opens, with sound, for a
+ * player that is opened by a click (YouTube and Facebook honour it; Drive and Instagram still show their own play button).
  */
-export function videoEmbed(src: string, opts: { autoplay?: boolean } = {}): string | null {
+export function videoEmbed(src: string, opts: { autoplay?: boolean; start?: boolean } = {}): string | null {
   let u: URL;
   try {
     u = new URL(src.trim());
@@ -34,7 +37,7 @@ export function videoEmbed(src: string, opts: { autoplay?: boolean } = {}): stri
       p.set("mute", "1");
       p.set("loop", "1");
       p.set("playlist", id);
-    }
+    } else if (opts.start) p.set("autoplay", "1");
     return `https://www.youtube-nocookie.com/embed/${id}?${p}`;
   }
 
@@ -62,11 +65,18 @@ export function videoEmbed(src: string, opts: { autoplay?: boolean } = {}): stri
     if (opts.autoplay) {
       p.set("autoplay", "true");
       p.set("mute", "1");
-    }
+    } else if (opts.start) p.set("autoplay", "true");
     return `https://www.facebook.com/plugins/video.php?${p}`;
   }
 
   return null;
+}
+
+/** A still for a YouTube link (its full-size thumbnail; ShowcaseVideo falls back to the smaller one, which every video has), so a video without a cover of its own still shows a picture before it plays; null for other links. */
+export function videoThumb(src: string): string | null {
+  const embed = videoEmbed(src);
+  const id = embed?.match(/youtube-nocookie\.com\/embed\/([\w-]+)/)?.[1];
+  return id ? `https://i.ytimg.com/vi/${id}/maxresdefault.jpg` : null;
 }
 
 /** "668", "668s", "11m8s", "1h2m3s" → seconds. */
