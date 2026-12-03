@@ -4,7 +4,7 @@ import { useId, useState } from "react";
 import type { ImageRef } from "@/content/types";
 import type { BlockRatio, PageBlock, PageCell, TextParts } from "@/content/work-types";
 import { naturalSort, uploadFile } from "@/lib/admin/upload-client";
-import { BACKGROUNDS, cellKind, COLUMN_PRESETS, RATIOS, SPACES, spansOf, TOKENS_HELP, WIDTHS, withoutOwnShape } from "@/lib/work-blocks";
+import { BACKGROUNDS, cellKind, COLUMN_PRESETS, PHONE_SPACES, RATIOS, SPACES, spansOf, TOKENS_HELP, WIDTHS, withoutOwnShape } from "@/lib/work-blocks";
 import { btnCls, inputCls } from "./form/FormFields";
 import { ImageField } from "./form/ImageField";
 import type { Errors, Obj } from "./form/spec";
@@ -639,6 +639,23 @@ export function BlockEditor({ block: b, n, onChange, onActive, flashId, errors, 
               options={b.type === "row" || b.type === "gallery" ? [{ value: "stack", label: "Stack" }, { value: "swipe", label: "Swipe sideways" }, { value: "hide", label: "Hide" }] : [{ value: "stack", label: "Show" }, { value: "hide", label: "Hide" }]}
               onPick={(v) => set({ mobile: v === "stack" ? undefined : v })}
             />
+            {b.mobile !== "hide" && (
+              <>
+                <Choice
+                  label="Space above on phones"
+                  hint={PHONE_SPACES.find((s) => s.value === (b.spacePhone ?? "auto"))?.hint}
+                  value={b.spacePhone ?? "auto"}
+                  options={PHONE_SPACES}
+                  onPick={(v) => set({ spacePhone: v === "auto" ? undefined : v })}
+                />
+                {(b.type === "row" || b.type === "gallery" || b.type === "split") && b.mobile !== "swipe" && (b.width ?? "container") !== "full" && (
+                  <Check label="Pictures and videos edge to edge on phones" checked={b.bleedPhone !== false} onChange={(v) => set({ bleedPhone: v ? undefined : false })} />
+                )}
+                {b.type === "facts" && (
+                  <Choice label="Facts on phones" value={b.phoneColumns ?? 2} options={[{ value: 2, label: "Two to a row" }, { value: 1, label: "One per row" }]} onPick={(v) => set({ phoneColumns: v === 2 ? undefined : 1 })} />
+                )}
+              </>
+            )}
             <Choice
               label="Motion"
               hint={b.type === "website" ? "Animated = the scroll sequence (visitors who ask for reduced motion always get the still version). Still = every stage shown one after another." : undefined}

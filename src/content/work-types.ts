@@ -51,8 +51,12 @@ export type BlockBase = {
   hidden?: boolean;
   /** narrow = 8 of the 12 columns, centred · container = the page grid · wide = nearly edge to edge · full = edge to edge. Missing = container. */
   width?: "narrow" | "container" | "wide" | "full";
-  /** Space above: none 0 · s 24 · m 40 · l 64 · xl 120 (phones: 0 · 24 · 40 · 40 · 64). Missing = xl. */
+  /** Space above: none 0 · s 24 · m 40 · l 64 · xl 120 (phones: 0 · 16 · 28 · 32 · 48). Missing = xl. */
   space?: BlockSpace;
+  /** Space above on phones and tablets (< 1024px), the same steps at their phone sizes. Missing = follows `space`. */
+  spacePhone?: BlockSpace;
+  /** Phones and tablets: pictures and films run to the screen edges. false = they keep the page margins. Missing = true. */
+  bleedPhone?: boolean;
   /** A band of colour behind the block. Missing = the page's black. */
   background?: "none" | "cream" | "red" | "yellow";
   /** Phones and tablets (< 1024px). stack = one under the other (missing = this) · swipe = side by side, swiped · hide = left off. */
@@ -83,7 +87,7 @@ export type TextParts = {
 export type PageBlock = BlockBase &
   (
     | { type: "title"; tag?: string; showNumber?: boolean; showDiscipline?: boolean; /** Missing = the project's summary. */ summary?: string; summaryPlace?: "beside" | "below" | "none" }
-    | { type: "facts"; items: { label: string; value: string; accent?: boolean }[]; /** Column span of each fact, e.g. "3-4-2-3". */ columns?: string }
+    | { type: "facts"; items: { label: string; value: string; accent?: boolean }[]; /** Column span of each fact, e.g. "3-4-2-3". */ columns?: string; /** Facts per row on phones and tablets. Missing = 2. */ phoneColumns?: 1 | 2 }
     | {
         type: "row";
         /** Column span of each cell, e.g. "8-4" (at most 12 in all). */
