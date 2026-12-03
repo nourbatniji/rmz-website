@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { CSSProperties } from "react";
 import type { WorkContent, WorkProject } from "@/content/work-types";
 import { blockRenders, pageOf, sectionNumbers, tagOf } from "@/lib/work-page";
-import { PageBlockView } from "./CustomBlock";
+import { PageBlockView, wordEm } from "./CustomBlock";
 import { ProjectMotion } from "./ProjectMotion";
 import "./work.css";
 
@@ -33,8 +33,8 @@ export function ProjectCase({ project: p, prev, next, contact, editing, websiteF
   const blocks = pageOf(p).blocks.filter((b) => (editing ? !b.hidden : blockRenders(b)));
   const nums = sectionNumbers(blocks);
   const hasTitle = blocks.some((b) => b.type === "title");
-  // A page with a website presentation carries a large picture of its own, so the next-project name sits a size down.
-  const nextSize = blocks.some((b) => b.type === "website") ? "clamp(32px,4.4cqw,68px)" : "clamp(48px,7.5cqw,112px)";
+  // A page with a website presentation carries a large picture of its own, so the next-project name sits a size down (.wk-nk-sm).
+  const nextSmall = blocks.some((b) => b.type === "website");
 
   return (
     <div className="wk">
@@ -50,8 +50,8 @@ export function ProjectCase({ project: p, prev, next, contact, editing, websiteF
           <PageBlockView key={b.id} b={b} p={p} num={nums.get(b.id)} editing={editing} websiteFocus={websiteFocus} />
         ))}
 
-        <section className="wk-px" style={{ marginTop: 160, paddingBottom: 96 }}>
-          <div className="wk-rule" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, paddingTop: 20 }}>
+        <section className="wk-px wk-end">
+          <div className="wk-rule wk-end-bar" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, paddingTop: 20 }}>
             <Link href={`/work/${prev.slug}`} className="wk-chip">← Previous · {prev.name}</Link>
             <Link href="/work" className="wk-chip">Back to all work</Link>
             <a className="wk-cta" href={contact.href}>{contact.label}</a>
@@ -59,8 +59,8 @@ export function ProjectCase({ project: p, prev, next, contact, editing, websiteF
           <Link href={`/work/${next.slug}`} className="wk-g12 wk-next" style={{ marginTop: 32 }} aria-label={`Next project ${next.number} ${next.name}`}>
             <div style={col("1 / span 6")}>
               <p className="t-meta wk-nm" style={{ color: "var(--color-red)" }}>Next project · {next.number}</p>
-              <p className="t-display wk-nk" style={{ fontSize: nextSize, marginTop: 16 }}>{next.name}</p>
-              <p className="t-meta wk-nm" style={{ marginTop: 16, fontSize: 11 }}>{[next.discipline, tagOf(next)].filter((s) => s.trim()).join(" · ")} →</p>
+              <p className={`t-display wk-nk${nextSmall ? " wk-nk-sm" : ""}`} style={{ "--wk-nem": wordEm(next.name).toFixed(3), marginTop: 16 } as CSSProperties}>{next.name}</p>
+              <p className="t-meta wk-nm" style={{ marginTop: 16, fontSize: 11 }}>{[next.discipline, tagOf(next)].filter((s) => s.trim()).join(" · ")}{"\u00a0→"}</p>
             </div>
             {next.image ? (
               <div className="wk-ph real" style={{ ...col("7 / span 6"), aspectRatio: "16 / 10" }}>

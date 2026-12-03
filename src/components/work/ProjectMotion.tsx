@@ -49,8 +49,14 @@ export function ProjectMotion() {
         track(gsap.fromTo(el, { y: 36, opacity: 0 }, { y: 0, opacity: 1, duration: 0.95, ease: "power3.out", scrollTrigger: st(el) }));
       });
 
-      // Pictures: mask open + image settle, then a light parallax drift on the real ones.
+      // Pictures: mask open + image settle, then a light parallax drift on the real ones. On phones a picture fills most of the
+      // screen, so a mask opening downwards reads as a black gap under it while it runs: there it fades in quickly instead.
+      const phone = window.matchMedia("(max-width: 1023px)").matches;
       all(".wk-ph").filter(moving).forEach((ph) => {
+        if (phone) {
+          track(gsap.fromTo(ph, { opacity: 0 }, { opacity: 1, duration: 0.6, ease: "power2.out", scrollTrigger: st(ph, "top 95%") }));
+          return;
+        }
         const img = ph.querySelector("img");
         const t = st(ph, "top 88%");
         track(gsap.fromTo(ph, { clipPath: "inset(0 0 100% 0)" }, { clipPath: "inset(0 0 0% 0)", duration: 1.25, ease: "power3.inOut", scrollTrigger: t }));
