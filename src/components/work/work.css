@@ -89,6 +89,13 @@
   .wk-pin { position: sticky; top: var(--wk-hh, var(--header-h)); }
 }
 
+/* Phones / tablets: the same seat as desktop, with a shorter dwell. The stage holds below the header while the section above slides out from
+   behind it, so the whole screen turns black as on desktop (the dwell is never shorter than the header). The cards still move only by swipe or arrows. */
+@media (max-width: 1023px) and (prefers-reduced-motion: no-preference) {
+  .wk-track { height: calc(100svh - var(--wk-hh, var(--header-h)) + max(var(--wk-hh, var(--header-h)), min(25svh, 200px))); }
+  .wk-pin { position: sticky; top: var(--wk-hh, var(--header-h)); }
+}
+
 /* ── Project page ─────────────────────────────────────────────────────── */
 @keyframes wk-rise { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
 @keyframes wk-clip { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
