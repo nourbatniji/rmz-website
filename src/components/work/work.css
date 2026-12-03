@@ -119,6 +119,12 @@
 .wk-film > .wk-film-cover ~ .wk-nm { z-index: 1; text-shadow: 0 1px 6px rgb(0 0 0 / 0.7); }
 .wk-film > .wk-vid { width: 100%; height: 100%; object-fit: cover; display: block; background: #000; }
 .wk-film > .wk-embed { border: 0; }
+/* The cover and red play button over a film until it is played (ShowcaseVideo): the same for every film, wherever it is hosted. */
+.wk-film > .wk-cover-btn { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.wk-cover-btn > .wk-film-cover { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.wk-cover-btn > .wk-play { position: relative; z-index: 1; box-shadow: 0 6px 28px rgb(0 0 0 / 0.35); transition: transform 0.2s ease; }
+.wk-cover-btn:hover > .wk-play, .wk-cover-btn:focus-visible > .wk-play { transform: scale(1.06); }
+.wk-cover-btn:focus-visible { outline: 2px solid var(--color-cream); outline-offset: -4px; }
 /* A paragraph in place of a picture (PageCell.textSize; set in the dashboard). Two classes, so they win over .wk-nl. */
 .wk-cell-text.wk-ts-s { font-size: 14px; }
 .wk-cell-text.wk-ts-m { font-size: 16px; }
