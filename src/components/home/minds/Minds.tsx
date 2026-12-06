@@ -14,8 +14,9 @@ import { useEntrance } from "@/lib/use-entrance";
  * Any number of members, one open at a time. Desktop (≥ 1024 px): the approved composition is eight columns filling the FULL viewport
  * width; fewer members share the width the same way, more keep the eight-column sizes and continue to the RIGHT inside a horizontal
  * scroller (native trackpad/touch, prev/next buttons, keyboard focus) — the section never gets taller. Each column is a real <button>.
- * Below 1024 px (MOBILE PASS — pending design review) the columns are the vertical accordion, in pages of eight rows; extra pages sit
- * side by side in the same kind of scroller, so the section is never taller than the eight-row accordion.
+ * Below 1024 px ("mini fins", canvas "RMZ — Minds / Mobile options", option B): the same columns as narrow red fins with vertical names in a
+ * horizontal scroller; one fin is open at a time as a cream card whose portrait is sized as close to the desktop's 520 × 380 as the screen
+ * allows (see minds.css). A counter sits in the red space above, prev/next buttons below; the opened fin settles at the left gutter.
  * Horizontal browsing never takes over vertical page scrolling: no wheel capture, no pinning, no scroll mapping.
  *
  * Desktop entrance: the columns grow DOWNWARD from their fixed top edge as the page scrolls (shuffled per-column offsets) — ONCE per mount.
@@ -23,11 +24,19 @@ import { useEntrance } from "@/lib/use-entrance";
  */
 const useIsoLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
-/** Rows per mobile accordion page (the approved accordion height). Extra members start a new page to the side. */
-const PAGE = 8;
+/** Columns in the approved desktop composition: more members than this keep the reference sizes and continue sideways (minds.css `--ref`). */
+const REF = 8;
 /** sessionStorage key: the "more to the side" hint has been shown this visit. */
 const HINT_KEY = "rmz:minds-hint";
 const HINT_MS = 4200;
+/** sessionStorage: the phone / tablet first-visit demo (first card opens, then the next) has played this visit. */
+const DEMO_KEY = "rmz:minds-demo";
+/** Demo timing (ms after most of the fins came into view): the first card opens, rests, then the track moves on and opens the next one. */
+const DEMO_OPEN_MS = 450;
+const DEMO_HOLD_MS = 1800;
+const DEMO_SETTLE_MS = 1100;
+/** Any of these inside the section ends the demo at once: the visitor has taken over. */
+const DEMO_STOP = ["pointerdown", "touchstart", "keydown", "focusin"] as const;
 
 // Desktop reveal: each column has its own slot 0…n−1 in ONE shuffled permutation per page load (module-level, so remounts/strict mode reuse it).
 // The slot only offsets when that column starts/finishes growing (irregular, not left→right) — never positions, content or state.
@@ -54,12 +63,10 @@ export function Minds({ content }: { content: MindsContent }) {
   const n = items.length;
   const initial = Math.max(0, items.findIndex((i) => i.id === content.initialOpenId));
   const [selState, setSel] = useState(initial);
-  const sel = Math.min(selState, Math.max(0, n - 1)); // −1 on phone / tablet = no "main" open row (see the arrival drops)
-  const [extra, setExtra] = useState<number[]>([]); // phone / tablet: minds dropped open by scrolling (or a tap) on top of `sel`
+  const sel = Math.min(selState, Math.max(0, n - 1)); // one column / fin is always open, on every screen size
   const hoverT = useRef(0); // hover-to-open (mouse only): a short rest on a column opens it
   const hoverI = useRef(-1);
-  const took = useRef(false); // phone / tablet: the visitor has tapped / hovered a mind — no more automatic drops this visit
-  const userPick = useRef(false); // the last selection came from a click / key (not hover): bring that column fully into view
+  const userPick = useRef(false); // the last selection came from a click / tap / key / prev-next (not hover): bring that column fully into view
   const rootRef = useRef<HTMLElement>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -254,88 +261,128 @@ export function Minds({ content }: { content: MindsContent }) {
     if (Math.abs(dx) > 1) s.scrollBy({ left: dx, behavior: smooth && !reducedMotion() ? "smooth" : "auto" });
   }, []);
 
+  /** Phone / tablet (mini fins): scroll the track so fin `i` starts at the left gutter (the list's own padding). The fins before an opened fin are
+   *  all closed, so its final place is simply index × (closed fin + gap), known before the width animation ends. Clamped by the browser at the end. */
+  const settleFin = useCallback((i: number, smooth: boolean) => {
+    const s = scrollerRef.current;
+    const list = listRef.current;
+    if (!s || !list) return;
+    const cs = getComputedStyle(list);
+    const step = (parseFloat(cs.getPropertyValue("--shut")) || 52) + (parseFloat(cs.getPropertyValue("--gap")) || 8);
+    s.scrollTo({ left: i * step, behavior: smooth ? "smooth" : "auto" });
+  }, []);
+
   // A column opened by click / key grows to the plate width; once it has (0.7 s width transition, or at once with reduced motion), make sure all of it
   // is visible. Hover-opened columns never move the track (cards are never slid around under the pointer).
+  // Phone / tablet: the opened fin settles at the left gutter straight away, alongside the width animation.
   useEffect(() => {
     if (!userPick.current) return;
     userPick.current = false;
     const li = listRef.current?.querySelectorAll<HTMLElement>(".mind")[sel];
     if (!li) return;
+    if (!window.matchMedia(DESKTOP).matches) {
+      settleFin(sel, !reducedMotion());
+      return;
+    }
     const go = () => bringIntoView(li, true);
-    if (reducedMotion() || !window.matchMedia(DESKTOP).matches) {
+    if (reducedMotion()) {
       const r = requestAnimationFrame(go);
       return () => cancelAnimationFrame(r);
     }
     const t = window.setTimeout(go, 720);
     return () => window.clearTimeout(t);
-  }, [sel, bringIntoView]);
+  }, [sel, bringIntoView, settleFin]);
 
-  // Phone / tablet accordion: every row starts shut; MAX_DROPS minds, picked at random once per page load, each drop open by itself when the visitor
-  // scrolls down to it (its row reaches the middle band of the screen) — the first time only — and STAY open. The other minds stay shut until tapped.
-  // A tap on a mind ends the automatic drops (the visitor has taken over). Desktop keeps its initially open column. Rows on a page that is off to the
-  // side are clipped by the track, so they never count as "reached".
+  // Phone / tablet: on load (and when the layout switches from desktop), the open fin starts at the left gutter.
+  const selRef = useRef(sel);
   useEffect(() => {
-    const list = listRef.current;
-    if (!list) return;
+    selRef.current = sel;
+  }, [sel]);
+  useEffect(() => {
     const mq = window.matchMedia(DESKTOP);
-    const MAX_DROPS = 3;
-    const chosen = new Set(
-      Array.from({ length: n }, (_, i) => i)
-        .map((i) => ({ i, r: Math.random() }))
-        .sort((p, q) => p.r - q.r)
-        .slice(0, Math.min(MAX_DROPS, n))
-        .map((o) => o.i),
-    );
-    const dropped = new Set<number>();
-    let reach: IntersectionObserver | null = null;
-    const arm = () => {
-      reach?.disconnect();
-      reach = null;
-      setExtra([]);
-      if (mq.matches) {
-        setSel((s) => (s < 0 ? initial : s));
-        return;
+    const place = () => {
+      if (!mq.matches) settleFin(selRef.current, false);
+    };
+    place();
+    mq.addEventListener("change", place);
+    return () => mq.removeEventListener("change", place);
+  }, [n, settleFin]);
+
+  // ── Phone / tablet, first visit only: a short demo so the visitor sees there are more minds to the side. While the section is still off screen the
+  // fins are all closed (a row of red strips, many names at once); when most of the track comes into view the first card opens, rests, then the track
+  // moves on and opens the next one — the same move a swipe or the next button makes (the button pulses once, minds.css). Once per tab session
+  // (sessionStorage), never on desktop, with reduced motion, when the section is entered by its anchor, or when it is already on screen at load.
+  // Any touch, click, key or focus inside the section ends it at once (a still-closed row reopens on the first card); so does leaving the screen.
+  useIsoLayoutEffect(() => {
+    const root = rootRef.current;
+    const s = scrollerRef.current;
+    if (!root || !s || n < 2) return;
+    if (window.matchMedia(DESKTOP).matches || reducedMotion() || typeof IntersectionObserver === "undefined") return;
+    try {
+      if (sessionStorage.getItem(DEMO_KEY)) return;
+    } catch {
+      // storage unavailable: still at most once per mount
+    }
+    if (window.location.hash === "#minds" || root.getBoundingClientRect().top < window.innerHeight) return;
+    const first = initial;
+    const next = Math.min(first + 1, n - 1);
+    const hh = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--header-h")) || 84;
+    const mq = window.matchMedia(DESKTOP);
+    const timers: number[] = [];
+    let state: "armed" | "playing" | "done" = "armed";
+    function end() {
+      if (state === "done") return;
+      state = "done";
+      timers.forEach((t) => window.clearTimeout(t));
+      io.disconnect();
+      for (const ev of DEMO_STOP) root!.removeEventListener(ev, end, true);
+      mq.removeEventListener("change", end);
+      delete root!.dataset.demo;
+      setSel((v) => (v < 0 ? first : v)); // never leave the row all closed
+    }
+    function play() {
+      state = "playing";
+      try {
+        sessionStorage.setItem(DEMO_KEY, "1");
+      } catch {
+        // storage unavailable
       }
-      setSel(-1);
-      took.current = false;
-      const rows = Array.from(list.querySelectorAll<HTMLElement>(".mind"));
-      // a picked mind drops when its row comes into the middle band of the screen (25 % – 65 % of the height)
-      reach = new IntersectionObserver(
-        (entries) => {
-          for (const e of entries) {
-            if (!e.isIntersecting || took.current) continue;
-            const i = rows.indexOf(e.target as HTMLElement);
-            if (!chosen.has(i) || dropped.has(i)) continue;
-            dropped.add(i);
-            setExtra((x) => (x.includes(i) ? x : [...x, i]));
-          }
-        },
-        { rootMargin: "-25% 0px -35% 0px", threshold: 0 },
+      root!.dataset.demo = "open";
+      timers.push(
+        window.setTimeout(() => {
+          setSel(first);
+          settleFin(first, true);
+        }, DEMO_OPEN_MS),
       );
-      for (const li of rows) reach.observe(li);
-    };
-    arm();
-    mq.addEventListener("change", arm);
-    return () => {
-      mq.removeEventListener("change", arm);
-      reach?.disconnect();
-    };
-  }, [n, initial]);
-  // Click / tap: desktop opens that column (one at a time). Phone / tablet: a tap opens or closes that mind on its own — several can be open, as the
-  // arrival drops leave them — and cancels any drop still to come.
-  const toggle = (i: number, isOpen: boolean) => {
-    took.current = true;
-    if (window.matchMedia(DESKTOP).matches) {
-      userPick.current = true;
-      setSel(i);
-      return;
+      timers.push(
+        window.setTimeout(() => {
+          root!.dataset.demo = "swipe";
+          setSel(next);
+          settleFin(next, true);
+        }, DEMO_OPEN_MS + DEMO_HOLD_MS),
+      );
+      timers.push(window.setTimeout(end, DEMO_OPEN_MS + DEMO_HOLD_MS + DEMO_SETTLE_MS));
     }
-    if (!isOpen) {
-      setExtra((x) => (x.includes(i) ? x : [...x, i]));
-      return;
-    }
-    if (i === sel) setSel(-1);
-    setExtra((x) => x.filter((v) => v !== i));
+    const io = new IntersectionObserver(
+      (es) => {
+        const e = es[es.length - 1];
+        if (state === "armed" && e.intersectionRatio >= 0.6) play();
+        else if (state === "playing" && !e.isIntersecting) end();
+      },
+      { threshold: [0, 0.6], rootMargin: `-${hh}px 0px 0px 0px` },
+    );
+    setSel(-1); // before paint and off screen: the closed row the demo opens from
+    io.observe(s);
+    for (const ev of DEMO_STOP) root.addEventListener(ev, end, true);
+    mq.addEventListener("change", end);
+    return end;
+  }, [n, initial, settleFin]);
+
+  // Click / tap / prev-next: open that column or fin (one at a time on every screen size) and bring it into view.
+  const pick = (i: number) => {
+    if (i < 0 || i >= n) return;
+    userPick.current = true;
+    setSel(i);
   };
   // Desktop: mouse hover opens a column. It reacts only to real pointer MOVEMENT (never to columns sliding under a still cursor while another one closes)
   // and after a brief rest. Phone / tablet: hover does nothing — a mind opens on click / tap only. Keyboard / click are unchanged everywhere.
@@ -363,13 +410,12 @@ export function Minds({ content }: { content: MindsContent }) {
     if (li) bringIntoView(li, false);
   };
 
-  /** Prev/next: move by about one screen, aligned to a column (desktop) or a page (mobile). */
+  /** Desktop prev/next (the bar above the columns): move by about one screen, aligned to a column. Phone / tablet use `pick(sel ± 1)` instead. */
   const step = (dir: 1 | -1) => {
     const s = scrollerRef.current;
     const list = listRef.current;
     if (!s || !list) return;
-    const desktop = window.matchMedia(DESKTOP).matches;
-    const targets = [...list.querySelectorAll<HTMLElement>(desktop ? ".mind" : ".minds-page")];
+    const targets = [...list.querySelectorAll<HTMLElement>(".mind")];
     const sr = s.getBoundingClientRect();
     const pad = parseFloat(getComputedStyle(s).scrollPaddingLeft) || 0;
     const xs = targets.map((el) => {
@@ -389,8 +435,8 @@ export function Minds({ content }: { content: MindsContent }) {
 
   if (n === 0) return <div id="minds" className="minds-empty" />; // nothing to show: keep the #minds anchor, take no space
 
-  const pages = Math.ceil(n / PAGE);
   const scrollerId = `${uid}-track`;
+  const total = String(n).padStart(2, "0");
   return (
     <section
       ref={rootRef}
@@ -398,8 +444,7 @@ export function Minds({ content }: { content: MindsContent }) {
       aria-labelledby={`${uid}-h`}
       className="minds-root"
       data-overflow={scroll.overflow ? "" : undefined}
-      data-paged={pages > 1 ? "" : undefined}
-      data-wide={n > PAGE ? "" : undefined}
+      data-wide={n > REF ? "" : undefined}
     >
       {/* Visually hidden: the section keeps an accessible name without any visible caption block. */}
       <h2 id={`${uid}-h`} className="sr-only">
@@ -423,63 +468,77 @@ export function Minds({ content }: { content: MindsContent }) {
       <div className="minds-stage">
         <div ref={scrollerRef} id={scrollerId} className="minds-scroller" onFocus={onFocus}>
           <div ref={listRef} role="list" className="minds-list" style={{ "--n": n, "--nf": Math.max(1, n - 1) } as CSSProperties} onPointerMove={onHover} onPointerLeave={onHoverEnd}>
-            {Array.from({ length: pages }, (_, pg) => (
-              // A page groups up to eight rows for the mobile accordion; on desktop it has no box of its own (display: contents).
-              <div key={pg} role="none" className="minds-page">
-                {items.slice(pg * PAGE, pg * PAGE + PAGE).map((item, k) => {
-                  const i = pg * PAGE + k;
-                  const open = i === sel || extra.includes(i);
-                  // Desktop geometry: left = columns before × (closed + gap) + the open column's extra width if it precedes.
-                  const left = `calc(${i} * (var(--shut) + var(--gap))${i > sel ? " + (var(--open) - var(--shut))" : ""})`;
-                  const style = { "--l": left, "--w": open ? "var(--open)" : "var(--shut)", "--i": k } as CSSProperties;
-                  const plateId = `${uid}-p${i}`;
-                  return (
-                    <div role="listitem" key={item.id} className={`mind ${open ? "mind-open" : ""}`} style={style}>
-                      <button type="button" className="mind-cover" aria-expanded={open} aria-controls={plateId} onClick={() => toggle(i, open)}>
-                        <span className="mind-num t-meta" aria-hidden="true">
-                          {item.number}
-                        </span>
-                        <span className="mind-title">{item.name}</span>
-                        <span className="mind-icon" aria-hidden="true" />
-                      </button>
+            {items.map((item, i) => {
+              const open = i === sel;
+              // Geometry (desktop columns and phone / tablet fins alike): left = columns before × (closed + gap) + the open column's extra width if it precedes.
+              const left = `calc(${i} * (var(--shut) + var(--gap))${sel >= 0 && i > sel ? " + (var(--open) - var(--shut))" : ""})`; // sel −1: all closed (phone demo)
+              const style = { "--l": left, "--w": open ? "var(--open)" : "var(--shut)", "--i": i } as CSSProperties;
+              const plateId = `${uid}-p${i}`;
+              return (
+                <div role="listitem" key={item.id} className={`mind ${open ? "mind-open" : ""}`} style={style}>
+                  <button type="button" className="mind-cover" aria-expanded={open} aria-controls={plateId} onClick={() => pick(i)}>
+                    <span className="mind-num t-meta" aria-hidden="true">
+                      {item.number}
+                    </span>
+                    <span className="mind-title">{item.name}</span>
+                  </button>
 
-                      <div id={plateId} role="region" aria-label={item.name} className="mind-plate">
-                        <div className="mind-plate-in">
-                          <div className="mind-img">
-                            {item.image ? (
-                              // eslint-disable-next-line @next/next/no-img-element -- fixed-ratio cropped portrait
-                              <img
-                                src={item.image.src}
-                                alt={item.image.alt}
-                                loading="lazy"
-                                decoding="async"
-                                style={{ objectPosition: item.imagePosition }}
-                                onError={(e) => (e.currentTarget.style.visibility = "hidden")} // broken file: the neutral plate shows instead
-                              />
-                            ) : item.copyStatus === "placeholder" ? (
-                              <div className="mind-ph t-meta text-[10px]">
-                                Temporary placeholder · {item.number} {item.name} · portrait 520×380
-                              </div>
-                            ) : (
-                              <div className="mind-ph" aria-hidden="true" />
-                            )}
+                  <div id={plateId} role="region" aria-label={item.name} className="mind-plate">
+                    <div className="mind-plate-in">
+                      <div className="mind-img">
+                        {item.image ? (
+                          // eslint-disable-next-line @next/next/no-img-element -- fixed-ratio cropped portrait
+                          <img
+                            src={item.image.src}
+                            alt={item.image.alt}
+                            loading="lazy"
+                            decoding="async"
+                            style={{ objectPosition: item.imagePosition }}
+                            onError={(e) => (e.currentTarget.style.visibility = "hidden")} // broken file: the neutral plate shows instead
+                          />
+                        ) : item.copyStatus === "placeholder" ? (
+                          <div className="mind-ph t-meta text-[10px]">
+                            Temporary placeholder · {item.number} {item.name} · portrait 520×380
                           </div>
-                          <div className="mind-body">
-                            <p className="mind-kicker t-meta">
-                              {item.number} · {item.role}
-                            </p>
-                            <p className="mind-h">{item.name}</p>
-                            <p className="mind-d">{item.bio}</p>
+                        ) : (
+                          // No portrait yet: desktop shows the neutral plate; phone / tablet show the large italic number instead (minds.css).
+                          <div className="mind-ph" aria-hidden="true">
+                            <span className="mind-ph-num">{item.number}.</span>
                           </div>
-                        </div>
+                        )}
+                      </div>
+                      <div className="mind-body">
+                        <p className="mind-kicker t-meta">
+                          {item.number} · {item.role}
+                        </p>
+                        <p className="mind-h">{item.name}</p>
+                        <p className="mind-d">{item.bio}</p>
                       </div>
                     </div>
-                  );
-                })}
-              </div>
-            ))}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
+      </div>
+
+      {/* Phone / tablet only (hidden on desktop by CSS): which mind is open, and the previous / next mind; the opened fin settles at the left gutter. */}
+      <div className="minds-mnav">
+        <span className="minds-mnav-text t-meta" aria-hidden="true">
+          <span className="minds-mnav-count">
+            {items[sel]?.number ?? "—"} / {total}
+          </span>
+          <span className="minds-mnav-hint">Tap a fin · swipe for more</span>
+        </span>
+        <span className="minds-mnav-btns">
+          <button type="button" className="minds-mbtn" aria-controls={scrollerId} aria-label="Previous mind" aria-disabled={sel <= 0} onClick={() => pick(sel - 1)}>
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" strokeWidth="1.8" /></svg>
+          </button>
+          <button type="button" className="minds-mbtn minds-mbtn-next" aria-controls={scrollerId} aria-label="Next mind" aria-disabled={sel >= n - 1} onClick={() => pick(sel + 1)}>
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" strokeWidth="1.8" /></svg>
+          </button>
+        </span>
       </div>
     </section>
   );
