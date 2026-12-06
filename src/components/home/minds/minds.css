@@ -1,55 +1,88 @@
 /* Minds — columns of minds/team members (formerly the service fins; canvas "HOME - MINDS SECTION"). Scoped with .minds- / .mind-.
-   Any number of members: the approved eight fill the width; extra members continue sideways inside .minds-scroller (the section never grows taller). */
+   Any number of members: the approved eight fill the width; extra members continue sideways inside .minds-scroller (the section never grows taller).
+   One column / fin is open at a time on every screen size; every column is absolutely placed from --l / --w (set per column in Minds.tsx). */
 /* Continuous red with the Services lens above (no shadow or gradient at the junction). The gaps BETWEEN columns stay dark: the list itself is dark. */
-.minds-root { position: relative; background: #d52518; color: #f3e8cc; overflow: hidden; padding-top: 40px; } /* flat breathing space above the columns (same red as the lens); nothing below them */
-
-/* ── Mobile / tablet (<1024px): vertical accordion — PENDING DESIGN REVIEW ───────────────── */
+.minds-root { position: relative; background: #d52518; color: #f3e8cc; overflow: hidden; padding-top: 40px; } /* flat breathing space above the columns (same red as the lens) */
 .minds-empty { display: block; height: 0; } /* no members: only the #minds anchor remains */
+
 /* The stage is the size reference (container units = the section's full width); the scroller is the only thing that scrolls sideways.
    Its overflow stays inside the section; vertical wheel/touch over it scrolls the page as usual (it can't scroll vertically itself). */
-.minds-stage { position: relative; container-type: inline-size; } /* no top/bottom padding: the section ends at the list */
+.minds-stage { position: relative; container-type: inline-size; } /* no top/bottom padding: the stage ends at the list */
 .minds-scroller { overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; scroll-padding-inline: var(--gutter); }
 .minds-scroller::-webkit-scrollbar { display: none; }
-/* Mobile: pages of up to eight accordion rows, side by side; the gutters are the track's own padding. One page = the original accordion. */
-.minds-list { display: flex; align-items: flex-start; gap: 10px; width: max-content; margin: 0; padding: 0 var(--gutter); }
-.minds-page { flex: none; width: calc(100cqw - 2 * var(--gutter)); display: flex; flex-direction: column; gap: 10px; background: #0f0f0e; }
-/* Several pages: each is a little narrower so a sliver of the next one shows at the edge; swipes settle on a page. */
-@media (max-width: 1023.98px) {
-  .minds-root[data-paged] .minds-scroller { scroll-snap-type: x mandatory; }
-  .minds-root[data-paged] .minds-page { width: calc(100cqw - 2 * var(--gutter) - 30px); scroll-snap-align: start; }
-  .minds-root[data-paged] .minds-list { padding-inline-end: calc(var(--gutter) + 40px); } /* the last page can settle in the same place as the first */
+
+/* ── Phone / tablet (< 1024 px): "mini fins" (canvas "RMZ — Minds / Mobile options", option B) ─────────────────────────────────────────────
+   Closed fins are 52 px red strips with the name running down them (number at the foot); the gaps between them are dark, as on desktop.
+   The open fin is a cream card as wide as the screen allows (screen − left gutter − 44 px, so a sliver of the next fin shows), at most the
+   desktop's 520 px. Its portrait is that wide and as tall as the desktop's 380 px wherever the screen height allows: ≈ 311 × 380 on a
+   375 × 812 phone, 366 × 380 on 430 px, exactly 520 × 380 on tablets — the same source image as desktop (≥ 1040 × 760), cropped with the same
+   focal point. On shorter screens the portrait gives up height (never below 220 px) so the whole card and the prev/next row fit below the fixed
+   header (100svh − header − 224 px text − 92 px controls). The text area under the portrait is a fixed 224 px, so every fin is the same
+   height and the section never changes size. The list carries the gutters as its own padding (red: the dark background is clipped to the content box). */
+.minds-list {
+  --gap: 8px; --shut: 52px; --open: min(520px, calc(100cqw - var(--gutter) - 44px));
+  --fin-img: clamp(220px, calc(100svh - var(--header-h, 84px) - 316px), 380px); --pad: var(--gutter);
+  position: relative; display: block; box-sizing: content-box; margin: 0; padding: 0 var(--pad);
+  height: calc(var(--fin-img) + 224px);
+  width: calc(var(--n) * (var(--shut) + var(--gap)) - var(--gap) + var(--open) - var(--shut));
+  background: #0f0f0e; background-clip: content-box;
 }
-.mind { position: relative; overflow: hidden; background: #f3e8cc; transition: opacity 0.45s cubic-bezier(0.25, 0.85, 0.3, 1) calc(var(--i, 0) * 35ms), translate 0.45s cubic-bezier(0.25, 0.85, 0.3, 1) calc(var(--i, 0) * 35ms); } /* no drop shadow: nothing dark bleeds onto the red */
+.mind {
+  position: absolute; top: 0; height: 100%; left: calc(var(--pad) + var(--l)); width: var(--w); z-index: 4; cursor: pointer; overflow: hidden; background: #f3e8cc;
+  transition: left 0.7s cubic-bezier(0.2, 0.8, 0.2, 1), width 0.7s cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 0.45s cubic-bezier(0.25, 0.85, 0.3, 1) calc(var(--i, 0) * 35ms), translate 0.45s cubic-bezier(0.25, 0.85, 0.3, 1) calc(var(--i, 0) * 35ms);
+} /* no drop shadow: nothing dark bleeds onto the red */
+.mind-open { z-index: 5; }
 .mind:has(.mind-cover:focus-visible) { outline: 2px solid #ffca26; outline-offset: -2px; }
 .mind-cover {
-  position: relative; display: flex; width: 100%; min-height: 60px; align-items: center; gap: 14px;
-  padding: 0 20px; border: 0; background: #d52518; color: #f3e8cc; text-align: left; cursor: pointer;
+  position: absolute; inset: 0; display: block; width: 100%; height: 100%; padding: 0; border: 0;
+  background: #d52518; color: #f3e8cc; text-align: left; cursor: pointer;
+  box-shadow: inset -10px 0 12px -10px rgba(15, 15, 14, 0.35); transition: opacity 0.35s ease;
 }
-.mind-title { font-weight: 900; letter-spacing: -0.03em; text-transform: uppercase; line-height: 0.9; font-size: 18px; flex: 1; }
-.mind-num { font-size: 11px; opacity: 0.85; min-width: 22px; }
-.mind-icon { position: relative; width: 14px; height: 14px; flex: none; }
-.mind-icon::before, .mind-icon::after { content: ""; position: absolute; left: 0; right: 0; top: 6px; height: 2px; background: currentColor; transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1); }
-.mind-icon::after { transform: rotate(90deg); }
-.mind-open .mind-icon::after { transform: rotate(0deg); }
-.mind-open .mind-icon, .mind-open .mind-num { color: #ffca26; opacity: 1; }
+.mind-open .mind-cover { opacity: 0; }
+/* the name reads down the fin: rotated about its top-left corner, centred on the fin (the rotated line box spans 0.9em to the left of `left`) */
+.mind-title { position: absolute; left: calc(50% + 0.45em); top: 18px; transform-origin: 0 0; transform: rotate(90deg); white-space: nowrap;
+  font-weight: 900; letter-spacing: -0.03em; text-transform: uppercase; line-height: 0.9; font-size: 17px; transition: color 0.25s ease; }
+.mind-num { position: absolute; left: 0; right: 0; bottom: 16px; text-align: center; font-size: 10px; opacity: 0.85; }
 
-.mind-plate { display: grid; grid-template-rows: 0fr; visibility: hidden; color: #0f0f0e; background: #f3e8cc;
-  transition: grid-template-rows 0.85s cubic-bezier(0.25, 0.6, 0.2, 1), visibility 0s linear 0.85s; }
-.mind-open .mind-plate { grid-template-rows: 1fr; visibility: visible; transition: grid-template-rows 0.85s cubic-bezier(0.25, 0.6, 0.2, 1), visibility 0s; } /* phone / tablet: an unhurried drop */
-.mind-plate-in { min-height: 0; overflow: hidden; }
-.mind-img { aspect-ratio: 520 / 380; overflow: hidden; background: #d9cba5; }
+.mind-plate { position: absolute; left: 0; top: 0; width: var(--open); height: 100%; color: #0f0f0e; background: #f3e8cc;
+  opacity: 0; visibility: hidden; pointer-events: none;
+  transition: opacity 0.4s ease 0s, visibility 0s linear 0.45s; }
+.mind-open .mind-plate { opacity: 1; visibility: visible; transition: opacity 0.4s ease 0.25s, visibility 0s; }
+.mind-img { height: var(--fin-img); overflow: hidden; background: #d9cba5; }
 .mind-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .mind-ph { width: 100%; height: 100%; display: flex; align-items: flex-end; padding: 14px 16px; background: #d9cba5; color: #0f0f0e; }
-.mind-body { padding: 20px 20px 24px; }
-.mind-kicker { color: #0f0f0e; font-size: 12px; display: flex; align-items: center; gap: 8px; } /* ink for 4.5:1+; orange kept as a decorative accent */
+/* No portrait yet (approved copy): phone / tablet show the card's own cream with the large italic number, never an empty plate. Desktop: neutral plate. */
+.mind-ph:has(.mind-ph-num) { align-items: flex-start; padding: 22px 20px 0; background: #f3e8cc; }
+.mind-ph-num { font-family: var(--font-serif); font-style: italic; font-weight: 700; font-size: 132px; line-height: 0.8; letter-spacing: -0.04em; color: #d52518; }
+.mind-body { padding: 18px 20px 20px; }
+.mind-kicker { color: #0f0f0e; font-size: 11px; display: flex; align-items: center; gap: 8px; } /* ink for 4.5:1+; orange kept as a decorative accent */
 .mind-kicker::before { content: ""; width: 18px; height: 3px; background: #f86015; flex: none; }
-.mind-h { font-weight: 900; letter-spacing: -0.03em; text-transform: uppercase; line-height: 0.9; font-size: 28px; margin-top: 8px; }
-.mind-d { font-weight: 300; line-height: 1.55; font-size: 15px; margin-top: 10px; }
+.mind-h { font-weight: 900; letter-spacing: -0.03em; text-transform: uppercase; line-height: 0.9; font-size: 26px; margin-top: 8px; }
+.mind-d { font-weight: 300; line-height: 1.5; font-size: 14px; margin-top: 10px; }
 
 @media (hover: hover) {
   .mind:not(.mind-open) .mind-cover:hover .mind-title { color: #ffca26; }
-  
 }
+
+/* Phone / tablet: counter, hint and prev/next below the fins (thumb reach; the red space above sits under the fixed header). The desktop bar is not used here. */
+.minds-mnav { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 20px var(--gutter) 28px; }
+.minds-mnav-text { display: flex; flex-direction: column; gap: 4px; }
+.minds-mnav-count { font-size: 13px; }
+.minds-mnav-hint { font-size: 10px; opacity: 0.85; }
+.minds-mnav-btns { display: flex; gap: 10px; }
+.minds-mbtn {
+  display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 50%;
+  border: 1px solid rgba(243, 232, 204, 0.7); background: transparent; color: #f3e8cc; cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease, opacity 0.2s ease;
+}
+.minds-mbtn-next { background: #f3e8cc; color: #d52518; }
+.minds-mbtn[aria-disabled="true"] { opacity: 0.35; cursor: default; }
+.minds-mbtn:focus-visible { outline: 2px solid #ffca26; outline-offset: 2px; }
+/* First-visit demo (data-demo set by Minds.tsx, phone / tablet only): as the track moves on to the next mind, the next button pulses — the same move the visitor can make. */
+.minds-root[data-demo="swipe"] .minds-mbtn-next { animation: minds-pulse 0.9s ease-out 2; }
+@keyframes minds-pulse { 0% { box-shadow: 0 0 0 0 rgba(243, 232, 204, 0.6); } 100% { box-shadow: 0 0 0 14px rgba(243, 232, 204, 0); } }
+@media (max-width: 1023.98px) { .minds-bar { display: none !important; } }
 
 /* ── Desktop (≥1024px): the approved composition — 1440 × 1000 stage, fins 760 tall ───────── */
 @media (min-width: 1024px) {
@@ -62,34 +95,24 @@
        whole width the same way (--shut-fill, never narrower than the reference), so the last column is flush with the right edge. More members
        keep the reference sizes and the track simply gets wider than the screen — it scrolls sideways; nothing gets taller. With more than
        eight, --peek (36 px) is kept free at the right edge so a sliver of the next column shows. Every column's left/width derive from these. */
-    --gap: 10px; --open: min(520px, 42cqw); --ref: 8; --peek: 0px;
+    --gap: 10px; --open: min(520px, 42cqw); --ref: 8; --peek: 0px; --pad: 0px;
     --shut-ref: calc((100cqw - var(--peek) - var(--gap) * (var(--ref) - 1) - var(--open)) / (var(--ref) - 1));
     --shut-fill: calc((100cqw - var(--gap) * (var(--n) - 1) - var(--open)) / var(--nf));
     --shut: max(var(--shut-ref), var(--shut-fill));
-    position: relative; display: block; padding: 0; height: 760px; background: #0f0f0e;
-    width: calc(var(--n) * (var(--shut) + var(--gap)) - var(--gap) + var(--open) - var(--shut));
+    padding: 0; height: 760px;
   }
   .minds-root[data-wide] .minds-list { --peek: 36px; }
-  .minds-page { display: contents; } /* desktop: every column is positioned against the track */
-  .mind {
-    position: absolute; top: 0; height: 100%; left: var(--l); width: var(--w); z-index: 4; cursor: pointer;
-    transition: left 0.7s cubic-bezier(0.2, 0.8, 0.2, 1), width 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
-  .mind-open { z-index: 5; }
-  .mind-cover { box-shadow: inset -10px 0 12px -10px rgba(15, 15, 14, 0.35); position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; display: block; padding: 0;
-    transition: opacity 0.35s ease; }
-  .mind-open .mind-cover { opacity: 0; }
-  .mind-num, .mind-icon { display: none; }
-  .mind-title { position: absolute; left: calc(50% + 1px); top: 24px; transform-origin: 0 0; transform: rotate(90deg);
-    white-space: nowrap; font-size: 20px; flex: none; transition: color 0.25s ease; }
-  .mind-plate { display: block; position: absolute; left: 0; top: 0; width: var(--open); height: 100%;
-    opacity: 0; visibility: hidden; pointer-events: none;
-    transition: opacity 0.4s ease 0s, visibility 0s linear 0.45s; }
-  .mind-open .mind-plate { opacity: 1; visibility: visible; transition: opacity 0.4s ease 0.25s, visibility 0s; }
-  .mind-plate-in { overflow: visible; }
-  .mind-img { aspect-ratio: auto; height: 380px; }
+  .mind { transition: left 0.7s cubic-bezier(0.2, 0.8, 0.2, 1), width 0.7s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .mind-num { display: none; }
+  .mind-title { left: calc(50% + 1px); top: 24px; font-size: 20px; }
+  .mind-img { height: 380px; }
+  .mind-ph:has(.mind-ph-num) { align-items: flex-end; padding: 14px 16px; background: #d9cba5; }
+  .mind-ph-num { display: none; }
   .mind-body { padding: 22px 26px; }
+  .mind-kicker { font-size: 12px; }
   .mind-h { font-size: 36px; }
+  .mind-d { font-size: 15px; line-height: 1.55; }
+  .minds-mnav { display: none; }
 }
 
 /* ── Desktop: scroll-linked downward reveal (data-reveal="on" is set by JS only when motion is allowed on ≥ 1024 px; absent = complete layout).
@@ -105,12 +128,11 @@
    wrongly leave the clicked column fully visible while the others are still hidden — :focus-visible does not match for pointer clicks. */
 .minds-root[data-reveal="on"] .mind:has(.mind-cover:focus-visible) { clip-path: none; }
 
-/* ── Mobile accordion entrance (data-entrance set by useEntrance, < 1024 px only; absent = final state): opacity + a 16 px lift, top → bottom 35 ms apart. ── */
+/* ── Phone / tablet entrance (data-entrance set by useEntrance, < 1024 px only; absent = final state): opacity + a 16 px lift, fin by fin 35 ms apart. ── */
 @media (max-width: 1023.98px) { .minds-root[data-entrance="pre"] .mind { opacity: 0; translate: 0 16px; } }
 .minds-root[data-entrance="instant"] .mind { transition: none !important; }
-@media (max-width: 1023.98px) { .minds-root { padding-bottom: 40px; } } /* phone / tablet: the same red band under the last mind as above the first */
 
-/* ── Side controls + "more to the side" hint: in the flat red space above the columns, right-aligned; only rendered visible when the track overflows. ── */
+/* ── Desktop side controls + "more to the side" hint: in the flat red space above the columns, right-aligned; only rendered visible when the track overflows. ── */
 .minds-bar { position: absolute; top: 0; right: var(--gutter); z-index: 6; height: 40px; display: flex; align-items: center; gap: 12px; }
 .minds-bar[hidden] { display: none; }
 .minds-nav {
@@ -135,6 +157,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mind, .mind-cover, .mind-plate, .mind-icon::before, .mind-icon::after, .mind-title, .minds-nav, .minds-hint { transition: none !important; }
-  .minds-hint-arrow { animation: none !important; }
+  .mind, .mind-cover, .mind-plate, .mind-title, .minds-nav, .minds-mbtn, .minds-hint { transition: none !important; }
+  .minds-hint-arrow, .minds-mbtn { animation: none !important; }
 }
