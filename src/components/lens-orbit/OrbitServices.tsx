@@ -226,6 +226,9 @@ export function OrbitServices({ content, services, variant, id = "services-orbit
   }, [mobScroll, N]);
 
   // ── world prototype: first choice where nothing is scroll-linked (interactive variant, reduced motion) ──
+  const [goal, setGoal] = useState<number | null>(null);
+  const goalTimer = useRef(0);
+  useEffect(() => () => window.clearTimeout(goalTimer.current), []);
   const pickedRef = useRef(false);
   const pick = () => {
     if (pickedRef.current) return;
@@ -246,6 +249,10 @@ export function OrbitServices({ content, services, variant, id = "services-orbit
   // ── selection commands ──
   const goService = (j: number) => {
     j = clamp(j, 0, N - 1);
+    // a deliberate selection (click, arrow, keyboard): its picture is requested at once and the services the page scrolls past on the way are not
+    setGoal(j);
+    window.clearTimeout(goalTimer.current);
+    goalTimer.current = window.setTimeout(() => setGoal(null), 3500);
     if (mobScroll && mTrackRef.current && mPinRef.current) {
       const ex = Math.max(1, mTrackRef.current.offsetHeight - mPinRef.current.offsetHeight);
       window.scrollTo({ top: window.scrollY + mTrackRef.current.getBoundingClientRect().top - hh() + (holdCenter(j, N, TL) / timelineAt(0, N, TL).total) * ex, behavior: "smooth" });
@@ -384,7 +391,10 @@ export function OrbitServices({ content, services, variant, id = "services-orbit
     else pose = introP < 1 ? poseAt(world, rest, -1, 0, introP) : poseFromKf(world, rest, kf);
   }
   const tl = scrollLinked || mobScroll;
-  const urgent = [tl ? seg.from : sel, tl ? seg.to : sel + 1, sel - 1].filter((i) => i >= 0 && i < N);
+  // needed now (shown or being moved to) vs likely next (neighbours): the first are requested at once at high priority, the second only when those are in
+  const inRange = (i: number) => i >= 0 && i < N;
+  const urgent = (goal !== null ? [goal] : tl ? [seg.from, seg.to] : [sel]).filter(inRange);
+  const soon = (tl ? [Math.min(seg.from, seg.to) - 1, Math.max(seg.from, seg.to) + 1] : [sel + 1, sel - 1]).filter(inRange);
   const dial = (
     <LensDial
       items={items}
@@ -394,7 +404,7 @@ export function OrbitServices({ content, services, variant, id = "services-orbit
       op={pose ? pose.op : op}
       reduced={reduced}
       bladeMs={world ? 0 : bladeMs}
-      interior={world && pose ? <WorldScene cfg={world} pose={pose} urgent={urgent} /> : undefined}
+      interior={world && pose ? <WorldScene cfg={world} pose={pose} urgent={urgent} soon={soon} deliberate={goal !== null} /> : undefined}
     />
   );
 

@@ -1,5 +1,5 @@
 import type { HeroBanner } from "@/content/types";
-import { FrameStore } from "./frame-store";
+import { FrameStore, SharedSlots } from "./frame-store";
 
 const SETTLE_MS = 1800; // longer than the prism transition: the outgoing face stays rendered until then
 
@@ -37,6 +37,8 @@ export class PrismEngine {
   private font = "sans-serif";
 
   private sequencesStarted = false;
+  private posterFailed = new Set<number>();
+  private posterDone: Promise<void>[] = [];
 
   /**
    * `deferSequences` (homepage loader only): the poster of each banner loads at once, but the frame sequences — the remaining, non-essential images — only start
@@ -51,14 +53,9 @@ export class PrismEngine {
     this.font = getComputedStyle(document.body).fontFamily || "sans-serif";
     this.frames = banners.map(() => 0);
     this.shown = banners.map(() => null);
-    this.posters = banners.map((b, bi) => {
-      if (!b.poster) return null;
-      const im = new Image();
-      im.decoding = "async";
-      im.onload = () => this.mark(bi);
-      im.src = b.poster.src;
-      return im;
-    });
+    // The poster of the banner on the wall loads at once; the others when they are warmed or selected (see createStores / setActive).
+    this.posters = banners.map(() => null);
+    this.loadPoster(this.active);
     this.stores = banners.map(() => null);
     if (!opts.deferSequences) this.createStores();
     // Test-only hook, compiled out unless the build sets NEXT_PUBLIC_HERO_DEBUG=1.
@@ -73,6 +70,30 @@ export class PrismEngine {
     }
   }
 
+  /** Starts fetching a banner's poster (idempotent); resolves when it has loaded or failed. Always the original file. */
+  private loadPoster(bi: number): Promise<void> {
+    const b = this.banners[bi];
+    if (!b?.poster) return Promise.resolve();
+    const known = this.posterDone[bi];
+    if (known) return known;
+    const im = new Image();
+    im.decoding = "async";
+    const done = new Promise<void>((resolve) => {
+      im.onload = () => { this.mark(bi); resolve(); };
+      im.onerror = () => { this.posterFailed.add(bi); this.mark(bi); resolve(); };
+    });
+    im.src = b.poster.src;
+    this.posters[bi] = im;
+    this.posterDone[bi] = done;
+    return done;
+  }
+
+  /** Bring a banner that is not on the wall yet into the picture: its poster, then its staged frames. */
+  private warm(bi: number) {
+    this.loadPoster(bi);
+    this.stores[bi]?.start();
+  }
+
   /** Start loading the frame sequences (staged: frame 0, keyframes, nearest first — see FrameStore). Idempotent. */
   startSequences() {
     if (this.sequencesStarted || this.disposed) return;
@@ -83,7 +104,30 @@ export class PrismEngine {
 
   private createStores() {
     this.sequencesStarted = true;
-    this.stores = this.banners.map((b, bi) => (b.sequence ? new FrameStore(b.sequence, () => this.mark(bi)) : null));
+    // The posters of the other banners are small (one file each): fetch them with the first sequence so a banner chosen early shows its picture at once. Only the
+    // frame sequences are staged (below).
+    const posters = Promise.all(this.banners.map((_, bi) => this.loadPoster(bi)));
+    // Only the banner on the wall loads at once. The others are warmed one after another when the previous one has nothing left to fetch (and a banner that is
+    // selected before its turn starts immediately, see setActive), so the first view is not competing with frames nobody can see yet.
+    // the banners that are not on the wall share ONE download slot between them, so the background never adds up to several requests per banner
+    const slots = new SharedSlots(1);
+    this.stores = this.banners.map((b, bi) => (b.sequence ? new FrameStore(b.sequence, () => this.mark(bi), { defer: true, slots }) : null));
+    const order = this.banners.map((_, i) => i).sort((a, c) => ((a - this.active + this.banners.length) % this.banners.length) - ((c - this.active + this.banners.length) % this.banners.length));
+    // warm in rotation order: when one banner has nothing left to fetch, the next one begins (a banner without a sequence only gets its poster)
+    const nextOf = (k: number): void => {
+      const bi = order[k];
+      if (bi === undefined) return;
+      this.loadPoster(bi);
+      const st = this.stores[bi];
+      if (st) { st.onIdle = () => { st.onIdle = null; nextOf(k + 1); }; st.start(); } else nextOf(k + 1);
+    };
+    this.stores.forEach((st, bi) => st?.setPrimary(bi === this.active));
+    if (!this.visible) this.stores.forEach((st) => st?.hold(true)); // created while the hero is offscreen (e.g. direct entry at #services)
+    const first = this.stores[order[0]];
+    if (first) first.onIdle = () => { first.onIdle = null; nextOf(1); };
+    else nextOf(1);
+    // posters first (small), then the frames of the banner on the wall; a stalled poster only holds them back for a moment
+    void Promise.race([posters, new Promise<void>((r) => window.setTimeout(r, 2500))]).then(() => { if (!this.disposed) this.stores[this.active]?.start(); });
   }
 
   setCanvases(grid: HTMLCanvasElement[][]) {
@@ -133,6 +177,8 @@ export class PrismEngine {
     }, SETTLE_MS);
     this.syncFrames();
     // the incoming banner shows the frame for the CURRENT progress (never restarts at frame 1)
+    this.warm(i);
+    this.stores.forEach((st, bi) => st?.setPrimary(bi === i));
     this.stores[i]?.focus(this.frames[i], 0);
     this.markStage();
   }
@@ -141,6 +187,8 @@ export class PrismEngine {
   setVisible(v: boolean) {
     if (v === this.visible) return;
     this.visible = v;
+    // Offscreen: stop scheduling the speculative downloads (other banners, keyframes, the window); in-flight requests finish. Back on screen: carry on.
+    this.stores.forEach((st) => st?.hold(!v));
     if (v) {
       this.syncFrames();
       this.markStage();
@@ -253,7 +301,15 @@ export class PrismEngine {
       ctx.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
       return;
     }
-    this.placeholder(ctx, this.banners[bi], W, H);
+    // A banner whose poster is still on its way shows the dark ground (the poster replaces it the moment it decodes); the labelled placeholder is only for a banner
+    // that has no picture at all, or whose picture failed to load.
+    const b = this.banners[bi];
+    if ((b.poster || b.sequence) && !this.posterFailed.has(bi) && !(store && !store.usable && !b.poster)) {
+      ctx.fillStyle = "#0F0F0E";
+      ctx.fillRect(0, 0, W, H);
+      return;
+    }
+    this.placeholder(ctx, b, W, H);
   }
 
   /** Last-resort labelled placeholder (no sequence, no poster). */
