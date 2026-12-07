@@ -1,7 +1,8 @@
 "use client";
 
 import "./corridor.css";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { loaderGate } from "@/components/brand/page-loader/loader-gate";
 import type { CorridorContent } from "@/content/types";
 import { useMedia, useTabHidden } from "@/lib/use-media";
 
@@ -45,7 +46,9 @@ export function ShowreelCorridor({ content }: { content: CorridorContent }) {
   const tabHidden = useTabHidden();
   const rootRef = useRef<HTMLElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
-  const [near, setNear] = useState(false); // load the video only once the section is close
+  const [nearSeen, setNear] = useState(false); // load the video only once the section is close…
+  const holding = useSyncExternalStore(loaderGate.subscribe, loaderGate.isHolding, () => false);
+  const near = nearSeen && !holding; // …and never while the loader is up: the first view has the connection to itself (scroll is locked under the cover anyway)
   const [inView, setInView] = useState(false);
   const [videoOk, setVideoOk] = useState(false); // true once the configured video has real frames
   const [playing, setPlaying] = useState(false);

@@ -51,6 +51,7 @@ export function Mark({ p, w, h, failed, onFail, onMeasure }: { p: CollabPartner;
         alt={alt}
         width={w}
         height={h}
+        loading="lazy"
         decoding="async"
         draggable={false}
         ref={ref}
@@ -89,5 +90,5 @@ export function MagnetFace({ m, fontSize, failed, onFail }: { m: CollabMagnet; f
       />
     );
   // eslint-disable-next-line @next/next/no-img-element -- editor-supplied artwork, original colours kept
-  return <img className="cm-art" src={art.src} alt="" aria-hidden="true" draggable={false} style={{ width: `${artPct}%`, height: `${artPct}%` }} onError={onFail} />;
+  return <img className="cm-art" src={art.src} alt="" aria-hidden="true" loading="lazy" draggable={false} style={{ width: `${artPct}%`, height: `${artPct}%` }} onError={onFail} />;
 }
