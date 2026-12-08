@@ -3,6 +3,7 @@ import type { CSSProperties } from "react";
 import type { WorkContent, WorkProject } from "@/content/work-types";
 import { blockRenders, pageOf, sectionNumbers, tagOf } from "@/lib/work-page";
 import { PageBlockView, wordEm } from "./CustomBlock";
+import { NextCover } from "./NextCover";
 import { ProjectMotion } from "./ProjectMotion";
 import "./work.css";
 
@@ -35,6 +36,8 @@ export function ProjectCase({ project: p, prev, next, contact, editing, websiteF
   const hasTitle = blocks.some((b) => b.type === "title");
   // A page with a website presentation carries a large picture of its own, so the next-project name sits a size down (.wk-nk-sm).
   const nextSmall = blocks.some((b) => b.type === "website");
+  // The next project's cover keeps its own shape, so the whole picture shows (NextCover measures covers saved without a size).
+  const nr = next.image?.width && next.image?.height ? next.image.width / next.image.height : null;
 
   return (
     <div className="wk">
@@ -63,10 +66,7 @@ export function ProjectCase({ project: p, prev, next, contact, editing, websiteF
               <p className="t-meta wk-nm" style={{ marginTop: 16, fontSize: 11 }}>{[next.discipline, tagOf(next)].filter((s) => s.trim()).join(" · ")}{"\u00a0→"}</p>
             </div>
             {next.image ? (
-              <div className="wk-ph real" style={{ ...col("7 / span 6"), aspectRatio: "16 / 10" }}>
-                {/* eslint-disable-next-line @next/next/no-img-element -- fixed-ratio frame */}
-                <img src={next.image.src} alt="" />
-              </div>
+              <NextCover src={next.image.src} ratio={nr} />
             ) : (
               <div className="wk-ph flat" style={{ ...col("7 / span 6"), aspectRatio: "16 / 10" }} />
             )}
