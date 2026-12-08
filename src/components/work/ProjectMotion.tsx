@@ -25,8 +25,7 @@ export function ProjectMotion() {
     gsap.registerPlugin(ScrollTrigger);
     const mm = gsap.matchMedia();
 
-    mm.add("(prefers-reduced-motion: no-preference)", () => {
-      root.classList.add("wk-gsap");
+    const build = () => {
       const all = <T extends Element = HTMLElement>(sel: string) => Array.from(root.querySelectorAll<T>(sel));
       const drift: gsap.core.Tween[] = [];
       const tweens: gsap.core.Animation[] = [];
@@ -69,6 +68,9 @@ export function ProjectMotion() {
         }
       });
 
+      // Every reveal now holds its start state, so the page can be shown.
+      root.classList.remove("wk-wait");
+
       // Scrolling back up ends all motion: everything snaps to its final state and the page stays static.
       let maxY = window.scrollY;
       let frozen = false;
@@ -99,7 +101,21 @@ export function ProjectMotion() {
         window.removeEventListener("load", onLoad);
         window.removeEventListener("scroll", onScroll);
         window.clearTimeout(t);
-        root.classList.remove("wk-gsap");
+      };
+    };
+
+    mm.add("(prefers-reduced-motion: no-preference)", (ctx) => {
+      // Arriving from another project (the next-project card, the previous chip), this effect runs while the window is still scrolled to
+      // where the visitor left that page; Next moves the new page to the top only after it, in the same commit. Built now, the motion
+      // would take that old position as its start: the jump to the top reads as "scrolled back up" and freezes every reveal, and
+      // ScrollTrigger plays at once everything above the old position — so the next project shows up already still. The page therefore
+      // waits hidden (.wk-wait) and the motion is built on the next animation frame, once the scroll position is final (before that
+      // frame is painted). ctx.add keeps what build() creates inside this matchMedia, so mm.revert() still cleans it all up.
+      root.classList.add("wk-gsap", "wk-wait");
+      const raf = requestAnimationFrame(() => ctx.add(build));
+      return () => {
+        cancelAnimationFrame(raf);
+        root.classList.remove("wk-gsap", "wk-wait");
       };
     });
 

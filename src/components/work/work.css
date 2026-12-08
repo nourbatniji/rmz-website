@@ -150,6 +150,7 @@
 
 /* ── Scroll motion (ProjectMotion adds .wk-gsap; GSAP owns the reveals, so the CSS-only ones step aside) ── */
 .wk-gsap .wk-rv, .wk-gsap .wk-hero, .wk-gsap .wk-in { animation: none; }
+.wk-wait .wk-in { visibility: hidden; } /* ProjectMotion holds the page for one frame while it builds the reveals (no flash of the final state) */
 .wk-gsap .wk-ph.real img { height: 112%; top: -6%; will-change: transform; }
 /* Frames that follow their picture's shape (frames: "picture", and the gallery) show the whole picture: no parallax overscan. */
 .wk-gsap .wk-ph.real.fit img { height: 100%; top: 0; }
