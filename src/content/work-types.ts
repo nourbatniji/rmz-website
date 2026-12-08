@@ -134,6 +134,8 @@ export type WorkProject = {
   image: ImageRef | null;
   /** Which point of the cover stays in view wherever it is cropped (0–1 of the picture: x → right, y → down). Missing = the centre. */
   coverFocus?: { x: number; y: number };
+  /** Picture for the next-project card only (the card at the end of the previous project's page). Missing / null = the cover (`image`). The All Work page and the homepage always use the cover. */
+  nextImage?: ImageRef | null;
   about: string;
   services: string;
   brief: string;

@@ -362,6 +362,8 @@ export const projectBodySchema = z.object({
   image: imageRefSchema.nullable(),
   /** Where the cover is held when it has to be cropped (0–1 of the picture). Missing = the centre. */
   coverFocus: z.object({ x: unit, y: unit }).optional(),
+  /** Picture for the next-project card only (end of the previous project's page). Missing / null = the cover. */
+  nextImage: imageRefSchema.nullable().optional(),
   about: text,
   services: text,
   brief: text,

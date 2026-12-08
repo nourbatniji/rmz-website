@@ -36,8 +36,10 @@ export function ProjectCase({ project: p, prev, next, contact, editing, websiteF
   const hasTitle = blocks.some((b) => b.type === "title");
   // A page with a website presentation carries a large picture of its own, so the next-project name sits a size down (.wk-nk-sm).
   const nextSmall = blocks.some((b) => b.type === "website");
-  // The next project's cover keeps its own shape, so the whole picture shows (NextCover measures covers saved without a size).
-  const nr = next.image?.width && next.image?.height ? next.image.width / next.image.height : null;
+  // The next-project card shows the next project's own next-project picture when it has one (set in its dashboard), otherwise its cover.
+  // Either keeps its own shape, so the whole picture shows (NextCover measures pictures saved without a size).
+  const nextPic = next.nextImage?.src ? next.nextImage : next.image;
+  const nr = nextPic?.width && nextPic?.height ? nextPic.width / nextPic.height : null;
 
   return (
     <div className="wk">
@@ -65,8 +67,8 @@ export function ProjectCase({ project: p, prev, next, contact, editing, websiteF
               <p className={`t-display wk-nk${nextSmall ? " wk-nk-sm" : ""}`} style={{ "--wk-nem": wordEm(next.name).toFixed(3), marginTop: 16 } as CSSProperties}>{next.name}</p>
               <p className="t-meta wk-nm" style={{ marginTop: 16, fontSize: 11 }}>{[next.discipline, tagOf(next)].filter((s) => s.trim()).join(" · ")}{"\u00a0→"}</p>
             </div>
-            {next.image ? (
-              <NextCover src={next.image.src} ratio={nr} />
+            {nextPic ? (
+              <NextCover src={nextPic.src} ratio={nr} />
             ) : (
               <div className="wk-ph flat" style={{ ...col("7 / span 6"), aspectRatio: "16 / 10" }} />
             )}

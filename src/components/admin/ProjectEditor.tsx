@@ -22,12 +22,12 @@ type Initial = { name: string; slug: string; category: string; status: "draft" |
 type Props = { id: string; initial: Initial; updatedAt: string };
 
 /** Project details: what the archive cards and the page's title and facts read. Everything else on the page lives in its blocks. */
-const DETAIL_FIELDS = ["discipline", "client", "services", "year", "about", "image", "coverFocus", "palette", "copyStatus"]
+const DETAIL_FIELDS = ["discipline", "client", "services", "year", "about", "image", "coverFocus", "nextImage", "palette", "copyStatus"]
   .map((name) => PROJECT_FIELDS.find((f) => "name" in f && (f as { name: string }).name === name))
   .filter((f): f is NonNullable<typeof f> => !!f)
   .map((f) => {
     const name = (f as { name: string }).name;
-    if (name === "image") return { ...f, label: "Cover picture", help: "Shown on the All Work page, on the homepage's Selected work card and on the next-project card. The pictures on the page itself are set in its blocks." } as typeof f;
+    if (name === "image") return { ...f, label: "Cover picture", help: "Shown on the All Work page, on the homepage's Selected work card and on the next-project card (unless a next-project picture is set below). The pictures on the page itself are set in its blocks." } as typeof f;
     if (name === "about") return { ...f, label: "Summary", help: "Shown on the archive card, and beside the title unless the Title block has its own." } as typeof f;
     if (name === "palette") return { ...f, help: "Used by the Logo panel's swatches." } as typeof f;
     return f;

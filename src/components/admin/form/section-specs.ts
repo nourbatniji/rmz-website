@@ -544,6 +544,12 @@ export const PROJECT_FIELDS: Field[] = [
       return typeof im?.src === "string" && im.src ? im.src : null;
     },
   },
+  {
+    kind: "image",
+    name: "nextImage",
+    label: "Next-project picture",
+    help: "Optional. Shown only on the next-project card at the end of the previous project's page, instead of the cover (on desktop that card is 16:10; 1920 × 1344 works best). Empty = the cover is used. The All Work page and the homepage keep the cover.",
+  },
   { kind: "strings", name: "palette", label: "Palette (ground, deep, signal, ink)", fixed: true, color: true },
   {
     kind: "list",
