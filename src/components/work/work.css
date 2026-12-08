@@ -147,9 +147,13 @@
 .wk-next { --wk-ncol: calc((100cqw - 2 * var(--gutter) - 88px) / 2); } /* the name's half of the card: page less gutters, card padding (64px) and the grid gap (24px), halved */
 .wk-next .wk-nk { font-size: clamp(28px, min(7.5cqw, calc(var(--wk-ncol) / var(--wk-nem, 6))), 112px); }
 .wk-next .wk-nk.wk-nk-sm { font-size: clamp(24px, min(4.4cqw, calc(var(--wk-ncol) / var(--wk-nem, 6))), 68px); }
+/* The next project's cover in its own shape (--wk-nr = width / height), so none of it is cut: its half's full width, but never taller
+   than --wk-ncap — a tall cover narrows instead and sits against the card's right edge. */
+.wk-next .wk-ph.wk-ncov { --wk-ncap: min(72vh, 640px); width: min(100%, calc(var(--wk-ncap) * var(--wk-nr))); justify-self: end; }
 
 /* ── Scroll motion (ProjectMotion adds .wk-gsap; GSAP owns the reveals, so the CSS-only ones step aside) ── */
 .wk-gsap .wk-rv, .wk-gsap .wk-hero, .wk-gsap .wk-in { animation: none; }
+.wk-wait .wk-in { visibility: hidden; } /* ProjectMotion holds the page for one frame while it builds the reveals (no flash of the final state) */
 .wk-gsap .wk-ph.real img { height: 112%; top: -6%; will-change: transform; }
 /* Frames that follow their picture's shape (frames: "picture", and the gallery) show the whole picture: no parallax overscan. */
 .wk-gsap .wk-ph.real.fit img { height: 100%; top: 0; }
@@ -200,6 +204,7 @@
       .wk-next .wk-nk, .wk-next .wk-nk.wk-nk-sm { font-size: clamp(20px, calc((100cqw - 2 * var(--gutter) - 40px) / var(--wk-nem, 6)), 30px); line-height: 0.95; margin-top: 10px !important; }
       .wk-next .wk-nk + .wk-nm { margin-top: 12px !important; font-size: 10px !important; }
       .wk-next .wk-ph { aspect-ratio: 16 / 9 !important; }
+      .wk-next .wk-ph.wk-ncov { aspect-ratio: var(--wk-nr) !important; --wk-ncap: 60vh; margin-inline: auto; }
       .wk-g12.wk-next > * + * { margin-top: 20px !important; }
 }
 /* Phone / tablet: no pinning — the section scrolls like any other and the cards move by a finger swipe or the arrows (WorkArchive: swipeMode). */
