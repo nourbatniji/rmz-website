@@ -515,9 +515,10 @@ export const SECTION_FIELDS: Record<SectionKey, Field[]> = {
     },
   ],
   allWork: [
+    { kind: "text", name: "label", label: "Small label above the heading", placeholder: "Work · Index", help: "The small red line above the heading. Leave empty for none." },
     { kind: "text", name: "headingLead", label: "Heading: first part", placeholder: "All" },
     { kind: "text", name: "headingEmphasis", label: "Heading: italic part", placeholder: "work.", help: "Shown in the italic accent style." },
-    { kind: "text", name: "intro", label: "Introduction (optional)", multiline: true, rows: 3, help: "A short line under the heading. Leave empty for none. The project count, the filters and the cards come from Projects." },
+    { kind: "text", name: "intro", label: "Introduction (optional)", multiline: true, rows: 3, help: "A short line under the heading. Leave empty for none. The project count, the category boxes, the categories and the cards come from Projects; the categories' names and order come from Selected work → Filters." },
   ],
 };
 

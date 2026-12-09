@@ -47,7 +47,11 @@ export async function getSelectedWork(opts?: { draft?: boolean }): Promise<WorkP
 const loadAllWork = cache(async (draft: boolean): Promise<AllWorkContent> => {
   const sections = await readSections(draft);
   const parsed = sectionSchemas.allWork.safeParse(sections.allWork);
-  return (parsed.success ? parsed.data : defaultSection("allWork")) as AllWorkContent;
+  const fallback = defaultSection("allWork") as AllWorkContent;
+  if (!parsed.success) return fallback;
+  const data = parsed.data as AllWorkContent;
+  // Saved before the small label existed: show the default one (an empty label, saved on purpose, stays empty).
+  return data.label === undefined ? { ...data, label: fallback.label } : data;
 });
 
 /** The All Work page's own words (heading, optional introduction); the draft when `draft` (admin preview). */

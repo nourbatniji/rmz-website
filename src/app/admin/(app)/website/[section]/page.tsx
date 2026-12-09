@@ -43,7 +43,8 @@ export default async function SectionPage({ params }: { params: Promise<{ sectio
   if (!isSectionKey(section)) notFound();
   const [row, projects] = await Promise.all([db.siteSection.findUnique({ where: { key: section } }), section === "workIntro" ? projectOptions() : Promise.resolve(undefined)]);
   const base = (row ? row.draft : defaultSection(section)) as Obj;
-  const initial = section === "hero" ? withHeroDefaults(base) : base;
+  // The All Work page's small label was added later: content saved before it gets the default in the form too.
+  const initial = section === "hero" ? withHeroDefaults(base) : section === "allWork" && base.label === undefined ? { ...base, label: (defaultSection("allWork") as Obj).label } : base;
   return (
     <SectionEditor
       key={section}

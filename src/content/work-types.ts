@@ -191,6 +191,8 @@ export type WorkContent = {
 
 /** The All Work page (/work): its heading and optional introduction. The cards are the published projects themselves. */
 export type AllWorkContent = {
+  /** The small red label above the heading (e.g. "Work · Index"). Missing (content saved before it existed) = the default; empty = none. */
+  label?: string;
   headingLead: string;
   headingEmphasis: string;
   /** Optional; empty = no introduction. */
