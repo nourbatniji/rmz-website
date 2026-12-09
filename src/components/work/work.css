@@ -245,6 +245,16 @@
 .wk-row[data-gap="none"] { --row-g: 0px; }
 .wk-row.same { min-height: 0; }
 .wk-row.same > * { min-height: 0; }
+/* "Fit to shapes" rows on desktop: one line over the columns the row uses (--fit-n wide, starting --fit-off columns in); each picture grows by
+   its width / height (--fx), so all share one height and show whole. Below 1024px the usual phone rules apply. */
+@media (min-width: 1024px) {
+  .wk-row.fit {
+    display: flex; align-items: flex-start;
+    width: calc((100% - 11 * var(--row-g, 24px)) / 12 * var(--fit-n, 12) + (var(--fit-n, 12) - 1) * var(--row-g, 24px));
+    margin-left: calc(((100% - 11 * var(--row-g, 24px)) / 12 + var(--row-g, 24px)) * var(--fit-off, 0));
+  }
+  .wk-row.fit > * { flex: var(--fx, 1 1 0%); min-width: 0; }
+}
 .wk-film.wk-fill > .wk-vid { position: absolute; inset: 0; }
 .wk-drop { margin-top: 120px; }
 .wk-row-cap { margin-top: 24px; opacity: 0.7; }
