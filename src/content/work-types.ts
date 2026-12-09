@@ -93,8 +93,8 @@ export type PageBlock = BlockBase &
         /** Column span of each cell, e.g. "8-4" (at most 12 in all). */
         columns: string;
         ratio: BlockRatio;
-        /** same = one height for the row (wider frames are cropped to it) · own = each frame keeps its shape. Missing = same. */
-        heights?: "same" | "own";
+        /** same = one height for the row (wider frames are cropped to it) · own = each frame keeps its shape · fit = one height with nothing cropped: on desktop each picture's width follows its shape (the columns only set the row's total width). Missing = same. */
+        heights?: "same" | "own" | "fit";
         align?: "start" | "center" | "end";
         /** Where a row narrower than 12 columns sits. */
         justify?: "start" | "center" | "end";

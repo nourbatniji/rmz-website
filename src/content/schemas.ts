@@ -330,7 +330,7 @@ export const pageBlockSchema: z.ZodType<PageBlock> = z.discriminatedUnion("type"
     type: z.literal("row"),
     columns: spans,
     ratio: blockRatio,
-    heights: z.enum(["same", "own"]).optional(),
+    heights: z.enum(["same", "own", "fit"]).optional(),
     align: flow,
     justify: flow,
     gap: z.enum(["none", "tight", "normal"]).optional(),

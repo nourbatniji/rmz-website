@@ -295,16 +295,35 @@ export function PageBlockView({ b, p, num, editing, websiteFocus = null }: { b: 
       const starts = startsOf(spans, b.justify);
       const cells = spans.map((_, i) => b.cells[i] ?? {});
       const media = (c: PageCell) => cellKind(c) === "image" || cellKind(c) === "video";
-      const same = (b.heights ?? "same") === "same" && cells.filter(media).length > 1;
+      const nMedia = cells.filter(media).length;
+      const same = (b.heights ?? "same") === "same" && nMedia > 1;
+      // "Fit to shapes" (desktop): the row is one line over the columns it uses, and each picture's width follows its shape
+      // (flex-grow = its width / height), so every picture shows whole at one shared height. Empty cells drop out; text keeps its share
+      // of the columns. Phones stack or swipe as for any row (work.css scopes the layout to desktop).
+      const fit = b.heights === "fit" && nMedia > 1;
+      const filled = cells.map((c, i) => (cellKind(c) === "empty" ? -1 : i)).filter((i) => i >= 0);
+      const fitFrom = filled.length ? starts[filled[0]] : 1;
+      const fitCols = filled.length ? starts[filled[filled.length - 1]] + spans[filled[filled.length - 1]] - fitFrom : 12;
       const narrowest = Math.min(...spans.filter((_, i) => media(cells[i])));
       // "Same height": the first of the narrowest pictures takes the block's shape and sets the row's height; the others fill that height.
       const anchor = cells.findIndex((c, i) => media(c) && spans[i] === narrowest);
+      const cellStyle = (c: PageCell, i: number): CSSProperties =>
+        fit
+          ? ({ "--fx": media(c) ? `${cellRatio(c, b.ratio) ?? 1} 1 0%` : `0 0 ${((spans[i] / fitCols) * 100).toFixed(3)}%` } as CSSProperties)
+          : col(`${starts[i]} / span ${spans[i]}`);
+      const rowStyle = (
+        fit
+          ? { "--fit-n": fitCols, "--fit-off": fitFrom - 1 }
+          : { alignItems: same ? "stretch" : ALIGN[b.align ?? "start"] }
+      ) as CSSProperties;
       const row = (
-        <div className={`wk-row${same ? " same" : ""}`} data-gap={b.gap ?? "normal"} data-m={mobile} style={{ alignItems: same ? "stretch" : ALIGN[b.align ?? "start"] }}>
-          {cells.map((c, i) => (
-            // In a "same height" row nothing is pushed down, so every picture really shares the height.
-            <Cell key={i} c={same && c.drop ? { ...c, drop: undefined } : c} fallback={b.ratio} style={col(`${starts[i]} / span ${spans[i]}`)} stretch={same && media(c) && i !== anchor} slot={slot(i)} autoplay={b.autoplay} p={p} />
-          ))}
+        <div className={`wk-row${same ? " same" : ""}${fit ? " fit" : ""}`} data-gap={b.gap ?? "normal"} data-m={mobile} style={rowStyle}>
+          {cells.map((c, i) =>
+            fit && cellKind(c) === "empty" ? null : (
+              // In a "same height" or "fit to shapes" row nothing is pushed down, so every picture really shares the height.
+              <Cell key={i} c={(same || fit) && c.drop ? { ...c, drop: undefined } : c} fallback={b.ratio} style={cellStyle(c, i)} stretch={same && media(c) && i !== anchor} slot={slot(i)} autoplay={b.autoplay} p={p} />
+            ),
+          )}
         </div>
       );
       return wrap(
