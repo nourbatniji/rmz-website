@@ -123,8 +123,9 @@ export const devWorkContent: WorkContent = {
   projects,
 };
 
-/** The All Work page (/work): the approved design's heading ("ALL work."), no introduction until one is written in the dashboard. */
+/** The All Work page (/work): the approved design's small label and heading ("Work · Index", "ALL work."), no introduction until one is written in the dashboard. */
 export const devAllWork: AllWorkContent = {
+  label: "Work · Index",
   headingLead: "All",
   headingEmphasis: "work.",
   intro: "",

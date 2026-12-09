@@ -219,6 +219,7 @@ void _workIntroCheck;
 
 /** The All Work page (/work): heading and optional introduction. */
 export const allWorkSchema: z.ZodType<AllWorkContent> = z.object({
+  label: text.max(60, "Keep the small label under 60 characters").optional(),
   headingLead: required("Heading"),
   headingEmphasis: text,
   intro: text.max(600, "Keep the introduction under 600 characters"),
