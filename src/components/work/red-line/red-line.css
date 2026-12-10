@@ -1,0 +1,100 @@
+/*
+ * Selected work — "The Red Line" (RedLineWork.tsx). See docs/selected-work-red-line.md.
+ *   .rl-live = pinned under the header and drawn from scroll: RedLineWork places every frame and block of words for the stage's real size
+ *              and moves only transforms, clip-paths and opacity while scrolling.
+ *   .rl-flow = the plain column (reduced motion, no JS, the server render): heading, then each project under its red rule, then the closing line.
+ * Desktop = ≥ 1024px, phones and tablets below (repo convention).
+ */
+.rl {
+  position: relative; overflow-x: clip; background: var(--color-ink); color: var(--color-cream);
+  scroll-margin-top: -16px; /* cancels the global +16px so #work lands right under the header, on the opening stop */
+  --rl-u: clamp(360px, 54svh, 520px); /* scroll per stop, about two trackpad swipes (it only picks the stop: each move then plays at its own pace) */
+}
+@media (max-width: 1023px) { .rl { --rl-u: clamp(400px, 55svh, 520px); } }
+.rl a { color: inherit; text-decoration: none; }
+
+/* ── Type ─────────────────────────────────────────────────────────────── */
+.rl-kick { font-size: 12px; color: var(--color-red); }
+.rl-h { font-size: clamp(64px, 8.4vw, 136px); line-height: 0.92; }
+.rl-em { display: block; font-size: 1.16em; line-height: 1.04; letter-spacing: -0.01em; padding-right: 0.08em; color: var(--color-red); }
+.rl-p { max-width: 560px; font-size: 16px; opacity: 0.72; }
+.rl-empty { font-size: clamp(32px, 4vw, 56px); margin-bottom: 16px; }
+.rl-all, .rl-open { display: inline-block; margin-top: 14px; padding-bottom: 2px; border-bottom: 1px solid currentColor; font-size: 12px; font-weight: 700; letter-spacing: 0.14em; line-height: 1.4; text-transform: uppercase; }
+.rl-open { margin-top: 12px; }
+.rl-all span, .rl-open span { display: inline-block; transition: transform 0.25s ease; }
+.rl-all:hover span, .rl-all:focus-visible span, .rl-open:hover span { transform: translate(2px, -2px); }
+.rl-name { font-size: clamp(44px, 5.6vw, 80px); line-height: 0.92; }
+.rl-tmask[data-shape="side"] .rl-name { font-size: clamp(56px, 6.7vw, 96px); }
+.rl-num { font-size: 11px; font-weight: 700; letter-spacing: 0.16em; color: var(--color-red); }
+.rl-cat { margin-top: 8px; font-size: 28px; line-height: 1.05; letter-spacing: -0.01em; color: var(--color-red); }
+.rl-note { margin-top: 6px; font-size: 12px; letter-spacing: 0.04em; opacity: 0.6; }
+.rl-meta[data-align="end"] { text-align: right; }
+
+/* ── Frame: the artwork in its own shape ──────────────────────────────── */
+.rl-frame { display: block; overflow: hidden; }
+.rl-pic { position: absolute; inset: 0; display: block; background: var(--rl-ground, rgb(243 232 204 / 0.07)); }
+.rl-pic img, .rl-pic video { position: absolute; inset: 0; display: block; width: 100%; height: 100%; max-width: none; object-fit: cover; }
+.rl-pic video { opacity: 0; transition: opacity 0.4s ease; }
+.rl-pic video[data-ready] { opacity: 1; }
+.rl-tag { position: absolute; left: 12px; top: 12px; z-index: 1; padding: 5px 8px; background: var(--color-ink); color: var(--color-cream); font-size: 10px; font-weight: 700; letter-spacing: 0.16em; line-height: 1.2; text-transform: uppercase; }
+
+/* ── Live: a tall track and a sticky stage under the fixed header (native scroll only) ── */
+.rl-live .rl-track { position: relative; height: calc(max(100svh - var(--header-h), 520px) + var(--rl-steps) * var(--rl-u)); }
+.rl-live .rl-pin { position: sticky; top: var(--header-h); height: calc(100svh - var(--header-h)); min-height: 520px; overflow: hidden; }
+.rl-live .rl-stage, .rl-live .rl-item { position: absolute; inset: 0; }
+.rl-live .rl-item { opacity: 0; pointer-events: none; }
+.rl-live .rl-item[data-on] { opacity: 1; }
+.rl-live .rl-item a { pointer-events: none; }
+.rl-live .rl-item[data-on][data-read] a { pointer-events: auto; }
+.rl-live .rl-kick, .rl-live .rl-tmask, .rl-live .rl-below, .rl-live .rl-meta, .rl-live .rl-frame { position: absolute; left: 0; top: 0; }
+.rl-live .rl-tmask { overflow: hidden; }
+.rl-live .rl-tmask a:focus-visible { outline-offset: -2px; } /* the mask would cut the outline off */
+.rl-live .rl-tin { transform: translate3d(0, 110%, 0); will-change: transform; }
+.rl-live .rl-kick, .rl-live .rl-below, .rl-live .rl-meta { opacity: 0; }
+.rl-live .rl-frame { visibility: hidden; }
+.rl-live .rl-pic { will-change: transform; }
+.rl-live .rl-rule { display: none; }
+/* The square, the line and the aperture's two edges: 1px elements stretched by transform. */
+.rl-run, .rl-ea, .rl-eb { position: absolute; left: 0; top: 0; width: 1px; height: 1px; background: var(--color-red); transform-origin: 0 0; pointer-events: none; }
+.rl-ea, .rl-eb { z-index: 6; visibility: hidden; }
+.rl-run { z-index: 7; }
+/* Counter and "View all work", while a project is on screen. */
+.rl-rail { position: absolute; left: var(--gutter); right: var(--gutter); bottom: 26px; z-index: 8; display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; opacity: 0; pointer-events: none; transition: opacity 0.35s ease; }
+.rl-rail[data-on] { opacity: 1; }
+.rl-rail[data-on] a { pointer-events: auto; }
+.rl-count { position: relative; width: 90px; height: 14px; }
+.rl-count > span { position: absolute; left: 0; top: 0; white-space: nowrap; opacity: 0; transition: opacity 0.35s ease; }
+.rl-count > span[data-on] { opacity: 1; }
+.rl-rail .rl-all { margin: 0; padding: 0; border: 0; font-size: 11px; font-weight: 600; letter-spacing: 0.16em; opacity: 0.72; }
+.rl-rail .rl-all:hover { opacity: 1; }
+
+/* ── Flow: the plain column ───────────────────────────────────────────── */
+.rl-flow .rl-run, .rl-flow .rl-ea, .rl-flow .rl-eb, .rl-flow .rl-rail { display: none; }
+.rl-flow .rl-stage { box-sizing: border-box; max-width: 1440px; margin: 0 auto; padding: clamp(72px, 9vw, 128px) var(--gutter); display: flex; flex-direction: column; gap: clamp(88px, 11vw, 160px); }
+.rl-flow .rl-kick { margin-bottom: 20px; }
+.rl-flow .rl-h, .rl-flow .rl-name { overflow-wrap: break-word; }
+.rl-flow .rl-rule { display: block; height: 2px; background: var(--color-red); }
+.rl-flow .rl-words .rl-rule { margin: clamp(28px, 4vw, 48px) 0 24px; }
+.rl-flow .rl-proj .rl-rule { margin-bottom: 24px; }
+.rl-flow .rl-frame { position: relative; aspect-ratio: var(--rl-ar); width: min(100%, calc(72svh * var(--rl-ar))); }
+/* A cover whose size was not saved: the picture sets the frame's shape. */
+.rl-flow .rl-free { aspect-ratio: auto; width: min(100%, 720px); }
+.rl-flow .rl-free .rl-pic, .rl-flow .rl-free img { position: relative; }
+.rl-flow .rl-free img { height: auto; }
+.rl-flow .rl-proj .rl-tmask { margin-top: 24px; }
+.rl-flow .rl-meta { margin-top: 16px; }
+
+/* ── Phones and tablets ───────────────────────────────────────────────── */
+@media (max-width: 1023px) {
+  .rl-kick { font-size: 10px; }
+  .rl-h { font-size: clamp(40px, 13.8vw, 64px); }
+  .rl-p { font-size: 14px; }
+  .rl-name { font-size: clamp(30px, 11.8vw, 52px); }
+  .rl-cat { font-size: 22px; }
+  .rl-rail { bottom: 16px; font-size: 10px; }
+  .rl-rail .rl-all { font-size: 10px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rl-all span, .rl-open span, .rl-pic video, .rl-rail, .rl-count > span { transition: none; }
+}

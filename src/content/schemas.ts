@@ -204,6 +204,11 @@ export const workIntroSchema = z.object({
   emptyTitle: text,
   emptyBody: text,
   contact: z.object({ label: required("Label"), href: linkSchema }),
+  /** The Red Line's last stop (after the last project). Missing = the built-in words; "" = none. */
+  closingLabel: text.optional(),
+  closingLead: text.optional(),
+  closingEmphasis: text.optional(),
+  closingText: text.optional(),
   /** Homepage Selected work, by project id, in order. Missing / null = the first six published projects; [] = none. */
   selection: z
     .array(z.string().trim().min(1).max(64))

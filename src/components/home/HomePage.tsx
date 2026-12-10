@@ -12,14 +12,15 @@ import { HeroThreeWorlds } from "@/components/home/hero/HeroThreeWorlds";
 import { ServicesOrbit } from "@/components/home/services-orbit/ServicesOrbit";
 import { Minds } from "@/components/home/minds/Minds";
 import { StatementRotator } from "@/components/home/statement/StatementRotator";
-import { WorkArchive } from "@/components/work/WorkArchive";
+import { RedLineWork } from "@/components/work/red-line/RedLineWork";
+import { toRedLineContent, toRedLineProject } from "@/components/work/red-line/red-line-data";
 import { getContactContent } from "@/lib/content/closing";
 import { getCollaborationsContent, getFooterSection, getHomepageContent } from "@/lib/content/homepage";
 import { getSelectedWork, getWorkContent } from "@/lib/content/work";
 
 /**
  * Homepage in the approved canvas order:
- * hero → showreel corridor → statement → About (scroll-linked scrubber, Journey V2 layout) → services (orbital lens) → Minds → Selected work (the projects chosen in the dashboard; links to /work/[slug] and to /work) → collaborations → contact form (C01-D aperture reveal, the footer's curtain) → footer.
+ * hero → showreel corridor → statement → About (scroll-linked scrubber, Journey V2 layout) → services (orbital lens) → Minds → Selected work (the red line through the projects chosen in the dashboard; links to /work/[slug] and to /work) → collaborations → contact form (C01-D aperture reveal, the footer's curtain) → footer.
  * Sections not built yet are compact dev markers (DevSectionPlaceholder, currently none).
  *
  * `draft` = admin preview: reads the unpublished draft content instead of the published content.
@@ -31,13 +32,9 @@ export async function HomePage({ draft = false, only }: { draft?: boolean; only?
   const { projects: _all, selection: _selection, ...work } = await getWorkContent({ draft });
   void _all;
   void _selection;
-  const [selected, collaborations, footer, contact] = await Promise.all([getSelectedWork({ draft }), getCollaborationsContent({ draft }), getFooterSection({ draft }), getContactContent({ draft })]);
-  const archive = (
-    <WorkArchive
-      {...work}
-      projects={selected.map(({ slug, number, name, category, discipline, year, client, services, palette, image, coverFocus }) => ({ slug, number, name, category, discipline, year, client, services, palette, image, coverFocus }))}
-    />
-  );
+  // `published` = how many projects All Work lists: the closing line's {count} (published ones, also in the draft preview).
+  const [selected, published, collaborations, footer, contact] = await Promise.all([getSelectedWork({ draft }), getWorkContent().then((w) => w.projects.length), getCollaborationsContent({ draft }), getFooterSection({ draft }), getContactContent({ draft })]);
+  const archive = <RedLineWork content={toRedLineContent(work, published)} projects={selected.map((p) => toRedLineProject(p))} />;
   if (only) {
     // The pinned (scroll-driven) sections leave room for the fixed header, so they get it in the preview as on the real site.
     const header = <SiteHeader brand={site.brand} nav={site.nav} />;
