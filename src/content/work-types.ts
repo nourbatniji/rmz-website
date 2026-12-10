@@ -182,6 +182,14 @@ export type WorkContent = {
   emptyBody: string;
   contact: { label: string; href: string };
   /**
+   * The Red Line's last stop, after the last project: small label, heading (first part + italic part) and a line in which {count} becomes the
+   * number of published projects. Missing (saved before these existed) = the built-in words (src/lib/content/sections.ts); "" = none.
+   */
+  closingLabel?: string;
+  closingLead?: string;
+  closingEmphasis?: string;
+  closingText?: string;
+  /**
    * Homepage Selected work: the projects it shows, in order, by project id. Missing or null = not chosen yet (the first six published projects);
    * an empty list = none. Ids of projects that were deleted or unpublished are skipped (src/lib/work-selection.ts).
    */

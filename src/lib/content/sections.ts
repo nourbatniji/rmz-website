@@ -54,10 +54,23 @@ export function defaultSection(key: SectionKey): unknown {
     case "allWork":
       return devAllWork;
     case "workIntro": {
-      const { label, headingLead, headingEmphasis, intro, categories, emptyTitle, emptyBody, contact } = devWork;
-      return { label, headingLead, headingEmphasis, intro, categories, emptyTitle, emptyBody, contact };
+      const { label, headingLead, headingEmphasis, intro, categories, emptyTitle, emptyBody, contact, closingLabel, closingLead, closingEmphasis, closingText } = devWork;
+      return { label, headingLead, headingEmphasis, intro, categories, emptyTitle, emptyBody, contact, closingLabel, closingLead, closingEmphasis, closingText };
     }
   }
+}
+
+const CLOSING_KEYS = ["closingLabel", "closingLead", "closingEmphasis", "closingText"] as const;
+
+/**
+ * Selected work's closing line (the Red Line's last stop) was added later: content saved before it existed gets the built-in words, on the
+ * site and in the dashboard form. A field left empty on purpose stays empty.
+ */
+export function withWorkIntroDefaults<T extends object>(intro: T): T {
+  const d = defaultSection("workIntro") as Record<string, unknown>;
+  const out = { ...intro } as Record<string, unknown>;
+  for (const k of CLOSING_KEYS) if (out[k] === undefined) out[k] = d[k];
+  return out as T;
 }
 
 /** The approved prototype as the default: the twelve built-in placeholder marks, the red RMZ square with its lettering. */

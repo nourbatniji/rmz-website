@@ -4,7 +4,7 @@ import { devWorkContent } from "@/content/dev/work";
 import { toWorkProject } from "@/content/schemas";
 import type { AllWorkContent, WorkContent, WorkProject } from "@/content/work-types";
 import { selectWork } from "@/lib/work-selection";
-import { defaultSection, sectionSchemas } from "./sections";
+import { defaultSection, sectionSchemas, withWorkIntroDefaults } from "./sections";
 import { readProjects, readSections } from "./store";
 
 type Intro = Omit<WorkContent, "projects">;
@@ -17,7 +17,7 @@ type Intro = Omit<WorkContent, "projects">;
 const load = cache(async (draft: boolean): Promise<WorkContent> => {
   const sections = await readSections(draft);
   const parsed = sectionSchemas.workIntro.safeParse(sections.workIntro);
-  const intro = (parsed.success ? parsed.data : defaultSection("workIntro")) as Intro;
+  const intro = withWorkIntroDefaults((parsed.success ? parsed.data : defaultSection("workIntro")) as Intro);
 
   const rows = await readProjects(draft);
   if (rows === null) return { ...intro, projects: devWorkContent.projects };

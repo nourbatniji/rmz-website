@@ -106,10 +106,10 @@ const projects: WorkProject[] = ROWS.map(([name, category, year], i) => ({
 }));
 
 export const devWorkContent: WorkContent = {
-  label: "Work · Spatial collection",
-  headingLead: "Selected",
-  headingEmphasis: "work.",
-  intro: "Walk the collection one project at a time, or jump straight from the index. Demo projects stand in for the verified portfolio.",
+  label: "Selected work",
+  headingLead: "Interrupt. Reframe.",
+  headingEmphasis: "Resolve.",
+  intro: "One red line runs through the selection. It interrupts the dark, opens into a project, then moves on to the next.",
   categories: [
     { id: "all", label: "All" },
     { id: "brand", label: "Branding & Identity" },
@@ -120,6 +120,10 @@ export const devWorkContent: WorkContent = {
   emptyTitle: "Nothing here yet.",
   emptyBody: "No projects have been published yet. Tell us about yours.",
   contact: { label: "Start a project", href: "mailto:management@rmz.solutions" },
+  closingLabel: "End of the selection",
+  closingLead: "The full",
+  closingEmphasis: "archive.",
+  closingText: "{count} projects across identity, campaigns, digital and production.",
   projects,
 };
 

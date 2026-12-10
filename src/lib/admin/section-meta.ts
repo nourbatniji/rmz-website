@@ -30,7 +30,7 @@ export const SECTION_META: Record<SectionKey, SectionMeta> = {
   collaborations: { label: "Collaborations", about: "The partner logos around the red RMZ square: add, hide, resize and reorder logos, set the square's artwork, and arrange the two drifting rows on phones.", anchor: "collaborations", group: "page" },
   contact: { label: "Contact form", about: "The words around the contact form: heading, field labels and hints, the button and the email address next to it.", anchor: "contact", group: "page" },
   footer: { label: "Footer", about: "The closing footer: headline, big contact link, email, studio text, link lists, social links and small print.", anchor: "footer", group: "page" },
-  workIntro: { label: "Selected work", about: "The homepage's Selected work: which published projects it shows and in what order, plus its heading, intro text and filters.", anchor: "work", group: "page" },
+  workIntro: { label: "Selected work", about: "The homepage's Selected work (the red line): which published projects it shows and in what order, its heading and intro, the closing line after the last project, and the filter names used on All Work.", anchor: "work", group: "page" },
   allWork: { label: "All Work page", about: "The page at /work that lists every published project: its heading and an optional introduction. The cards come from Projects.", anchor: "top", group: "other", preview: "/admin/preview/work" },
 };
 
