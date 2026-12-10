@@ -112,7 +112,7 @@
   .ab-flip { display: block; --ab-step: clamp(320px, 46svh, 460px); }
   .ab-track { position: relative; height: calc(100svh - var(--header-h) + var(--ab-n) * var(--ab-step)); }
   .ab-stage { position: sticky; top: var(--header-h); height: calc(100svh - var(--header-h)); overflow: hidden; background: var(--color-ink); padding: 0 var(--gutter); box-sizing: border-box; }
-  .ab-top { position: absolute; left: var(--gutter); right: var(--gutter); top: clamp(20px, 5svh, 56px); display: flex; justify-content: space-between; }
+  .ab-top { position: absolute; left: var(--gutter); right: var(--gutter); top: clamp(4px, 1svh, 16px); display: flex; justify-content: space-between; }
   .ab-bar { position: absolute; left: 0; right: 0; top: 28px; height: 3px; background: #262624; }
   .ab-bar i { display: block; height: 3px; width: 0; background: var(--color-red); }
   .ab-grid { position: absolute; left: var(--gutter); right: var(--gutter); top: clamp(60px, 12svh, 112px); bottom: clamp(16px, 4svh, 40px); display: grid; grid-template-columns: clamp(160px, 17vw, 300px) minmax(0, 1fr) clamp(260px, 29vw, 400px); column-gap: clamp(24px, 3vw, 56px); align-items: center; }
