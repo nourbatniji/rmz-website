@@ -44,6 +44,8 @@ export type FooterContent = {
   copyright: string;
   placeholderNote: string;
   toTop: string;
+  /** Label of the Careers link at the end of the Explore list (opens /careers). Empty = no link; missing (saved before it existed) = "Careers". */
+  careersLink?: string;
 };
 
 export type ClosingContent = { collective: CollectiveContent; footer: FooterContent };

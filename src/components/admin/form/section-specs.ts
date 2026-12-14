@@ -4,6 +4,7 @@ import type { SectionKey } from "@/lib/admin/section-meta";
 import { CALIBRATION_OVERVIEW, CALIBRATION_VIEWS, FALLBACK_VIEW, WORLD_ZOOM } from "@/content/lens-world-defaults";
 import { DEFAULT_SELECTION_COUNT } from "@/lib/work-selection";
 import { PHONE_DEFAULTS, PHONE_SPEED } from "@/content/collab-types";
+import { DEFAULT_NO_ROLES } from "@/content/dev/careers";
 
 const cs = (values: string[]) => COPY_STATUS_FULL.filter((o) => values.includes(o.value));
 
@@ -458,6 +459,7 @@ export const SECTION_FIELDS: Record<SectionKey, Field[]> = {
         },
       ],
     },
+    { kind: "text", name: "careersLink", label: "Careers link (end of the Explore list)", placeholder: "Careers", help: "Opens the Careers page (/careers) as its own page. Leave empty to hide the link." },
     {
       kind: "group",
       name: "services",
@@ -549,6 +551,111 @@ export const SECTION_FIELDS: Record<SectionKey, Field[]> = {
     { kind: "text", name: "headingLead", label: "Heading: first part", placeholder: "All" },
     { kind: "text", name: "headingEmphasis", label: "Heading: italic part", placeholder: "work.", help: "Shown in the italic accent style." },
     { kind: "text", name: "intro", label: "Introduction (optional)", multiline: true, rows: 3, help: "A short line under the heading. Leave empty for none. The project count, the category boxes, the categories and the cards come from Projects; the categories' names and order come from Selected work → Filters." },
+  ],  careers: [
+    {
+      kind: "group",
+      label: "Top of the page",
+      fields: [
+        { kind: "text", name: "label", label: "Small red label above the heading", placeholder: "Careers · Cairo, Egypt", help: "Leave empty for none." },
+        { kind: "text", name: "headingLead", label: "Heading: first part", placeholder: "Work" },
+        { kind: "text", name: "headingEmphasis", label: "Heading: italic part", placeholder: "with us." },
+        { kind: "text", name: "intro", label: "Introduction", multiline: true, rows: 3 },
+      ],
+    },
+    {
+      kind: "group",
+      label: "Open positions",
+      fields: [
+        { kind: "text", name: "positionsHeading", label: "Heading", placeholder: "Open positions", help: "The number of visible roles is added beside it." },
+        {
+          kind: "list",
+          name: "jobs",
+          label: "Roles",
+          help: "Each role gets its own page at /careers/<address> that can be shared. Hidden roles stay here but are not listed and their page is not found. The filter boxes on the page are made from the disciplines in use.",
+          max: 30,
+          hideKey: "visible",
+          title: (it) => `${str(it, "title", "New role")} · ${str(it, "type", "")}`.replace(/ · $/, ""),
+          blank: (items) => ({
+            id: (() => {
+              const used = new Set(items.map((x) => x.id));
+              let n = items.length + 1;
+              while (used.has(`new-role-${n}`)) n += 1;
+              return `new-role-${n}`;
+            })(),
+            visible: false,
+            title: "New role",
+            discipline: "Design",
+            location: "Cairo, Egypt",
+            type: "Full-time",
+            workplace: "On-site",
+            posted: "",
+            summary: "",
+            role: "",
+            responsibilities: [],
+            requirements: [],
+            niceToHave: [],
+          }),
+          item: [
+            { kind: "toggle", name: "visible", label: "Listed on the site", onLabel: "Listed", offLabel: "Hidden" },
+            { kind: "text", name: "title", label: "Job title", placeholder: "Senior Art Director" },
+            { kind: "text", name: "id", label: "Address", placeholder: "senior-art-director", help: "The end of the link: rmz.solutions/careers/<address>. Saved in lower case with hyphens (\"Senior Art Director\" becomes senior-art-director). Changing it breaks links already shared." },
+            { kind: "text", name: "discipline", label: "Discipline", placeholder: "Design" },
+            { kind: "text", name: "location", label: "Location", placeholder: "Cairo, Egypt" },
+            { kind: "text", name: "type", label: "Employment type", placeholder: "Full-time" },
+            { kind: "text", name: "workplace", label: "Workplace", placeholder: "On-site, Hybrid or Remote" },
+            { kind: "text", name: "posted", label: "Posted", placeholder: "2 Dec 2026", help: "Shown as written." },
+            { kind: "text", name: "summary", label: "Summary", multiline: true, rows: 2, help: "One or two sentences under the title on the role's page." },
+            { kind: "text", name: "role", label: "The role", multiline: true, rows: 4 },
+            { kind: "strings", name: "responsibilities", label: "What you will do", max: 12 },
+            { kind: "strings", name: "requirements", label: "What you will bring", max: 12 },
+            { kind: "strings", name: "niceToHave", label: "Nice to have", max: 8 },
+          ],
+        },
+      ],
+    },
+    {
+      kind: "group",
+      name: "noRoles",
+      label: "When no role is open",
+      help: "With no listed role the page changes: this introduction, one line under Open positions, and the open-application form right on the page under this heading.",
+      fallback: () => ({ ...DEFAULT_NO_ROLES }),
+      fields: [
+        { kind: "text", name: "intro", label: "Introduction at the top", multiline: true, rows: 3 },
+        { kind: "toggle", name: "showStatus", label: "Open positions section", onLabel: "Shown", offLabel: "Hidden", help: "The section with one line where the list would be. Hidden = it is removed and the form follows the introduction." },
+        { kind: "text", name: "status", label: "Its line", placeholder: "No open roles right now. New roles are posted here first." },
+        { kind: "text", name: "label", label: "Small red label above the form", placeholder: "Open application" },
+        { kind: "text", name: "headingLead", label: "Heading: first part", placeholder: "Introduce" },
+        { kind: "text", name: "headingEmphasis", label: "Heading: italic part", placeholder: "yourself." },
+        { kind: "text", name: "body", label: "Text beside the form", multiline: true, rows: 3 },
+      ],
+    },
+    {
+      kind: "group",
+      name: "open",
+      label: "Open applications (when roles are listed)",
+      fields: [
+        { kind: "text", name: "label", label: "Small red label", placeholder: "Open applications" },
+        { kind: "text", name: "headingLead", label: "Heading: first part", placeholder: "Not on" },
+        { kind: "text", name: "headingEmphasis", label: "Heading: italic part", placeholder: "the list?" },
+        { kind: "text", name: "body", label: "Text", multiline: true, rows: 3 },
+        { kind: "strings", name: "checklist", label: "What to send (numbered list)", max: 5 },
+        { kind: "text", name: "button", label: "Button", placeholder: "Introduce yourself" },
+      ],
+    },
+    { kind: "strings", name: "offer", label: "What we offer (on every role's page)", max: 10 },
+    {
+      kind: "list",
+      name: "process",
+      label: "How we hire (role pages and the thank-you screen)",
+      max: 6,
+      title: (it, i) => `${String(i + 1).padStart(2, "0")} · ${str(it, "title", "Step")}`,
+      blank: () => ({ title: "New step", body: "" }),
+      item: [
+        { kind: "text", name: "title", label: "Step name" },
+        { kind: "text", name: "body", label: "Text", multiline: true, rows: 2 },
+      ],
+    },
+    { kind: "text", name: "email", label: "Email for questions", help: "Shown as \"or write to …\" and on every role's page." },
   ],
 };
 

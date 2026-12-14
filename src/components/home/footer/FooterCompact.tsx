@@ -14,6 +14,7 @@ const external = (href: string) => /^https?:/.test(href);
 const ext = (href: string) => (external(href) ? { target: "_blank", rel: "noopener noreferrer" } : {});
 
 export function FooterCompact({ content, id = "footer" }: { content: FooterContent; id?: string }) {
+  const careers = (content.careersLink ?? "Careers").trim();
   return (
     <footer id={id} className="fc-root" aria-label={content.label}>
       <div className="fc-top">
@@ -30,6 +31,7 @@ export function FooterCompact({ content, id = "footer" }: { content: FooterConte
         <nav className="fc-col" aria-label={content.explore.heading}>
           <p className="fc-k">{content.explore.heading}</p>
           {content.explore.links.map((l) => <a key={l.label} className="fc-lk" href={l.href}>{l.label}</a>)}
+          {careers && <Link className="fc-lk" href="/careers">{careers}</Link>}
         </nav>
         <div className="fc-col">
           <p className="fc-k">{content.services.heading}</p>

@@ -54,6 +54,7 @@ export async function HomePage({ draft = false, only }: { draft?: boolean; only?
       contact: <ContactReveal content={contact} />,
       footer: <FooterCompact content={footer} />,
       allWork: null, // not a homepage section: its preview is /admin/preview/work
+      careers: null, // not a homepage section: its preview is /admin/preview/careers
     }[only];
     return <main id="top"><AnchorNavigator />{one}</main>;
   }
