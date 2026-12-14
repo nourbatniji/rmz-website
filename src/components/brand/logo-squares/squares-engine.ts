@@ -226,8 +226,6 @@ export function startSquares(els: HTMLElement[], speed: Speed): () => void {
       }
       const grabbable = fine && q.o > 0.5 && sn.mode !== "logo";
       if (grabbable !== q.grabbable) { q.grabbable = grabbable; el.classList.toggle("is-grab", grabbable); }
-      const flat = sn.dock?.key === "footer";
-      if (el.classList.contains("is-flat") !== flat) el.classList.toggle("is-flat", flat);
 
       if (Math.hypot(q.vx, q.vy) > 0.02 || Math.abs(tx - q.x) > 0.3 || Math.abs(ty - q.y) > 0.3 || Math.abs(ts - q.s) > 0.05 || Math.abs(q.r) > 0.05) settled = false;
       if (Math.abs((sn.mode === "logo" || menu ? 0 : 1) - q.o) > 0.01) settled = false;

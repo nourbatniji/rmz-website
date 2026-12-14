@@ -21,7 +21,7 @@ Found from markup the sections already render; **no section was changed**. If a 
 | Showreel | on the corridor's own squares (`.cor-sq span`) | `.cor-pin` is pinned under the header |
 | Statement | the full stop after the current word: its resting end (the slot's left + the letters' layout widths), word index from the counter | `.stm-stage.stm-on` |
 | About | ONE column just past the list's right edge (`.ab-index`), y of the open item (`.ab-idx[aria-current]`) | the stage is (about to be) pinned |
-| Services | orbiting in the clear ring between the lens rim and the curved labels (from `.orb-box`: 740 × 752, centre 370/404, radius 314) | `.orb-stage[data-pinned]` pinned |
+| Services | none: they keep wandering over the lens, (changed 14 Dec 2026) | — |
 | Minds | hanging in three closed columns (`.mind`), inside their on-screen part | the desktop reveal is finished (`data-reveal` gone) and ≥ 60% visible |
 | Selected work | opening / closing stop: beside its "View all work" once the words are up (`[data-rl-item][data-on][data-read]`); projects: parked by the rail counter | `.rl-pin` pinned |
 | Collaborations | circling the red RMZ square (`.cm-magnet`) | the form has not started covering the logos (`--p` < 0.3 on `.cc`) |
@@ -30,7 +30,7 @@ Found from markup the sections already render; **no section was changed**. If a 
 
 Phones and tablets (< 1024 px): only the hero tabs, the corridor's squares and the footer logo (`#footer-stack .fc-lg svg`). They wander in the lower part of the screen (62–88% of its height) so they stay off the text being read.
 
-On the cream footer paper a square loses its shadow. There is no border on the red sections (removed 14 Dec 2026).
+The squares are flat colour: no drop shadow anywhere (14 Dec 2026). There is no border on the red sections (removed 14 Dec 2026).
 
 ## Motion (squares-engine.ts)
 - Each frame the page position picks one scene: `logo`, `dock` or `wander`.
