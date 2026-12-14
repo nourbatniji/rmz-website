@@ -3,6 +3,7 @@ import type { z } from "zod";
 import { devHomepageContent as dev } from "@/content/dev/homepage";
 import { devAllWork, devWorkContent as devWork } from "@/content/dev/work";
 import { devClosingContent, devContactContent } from "@/content/dev/closing";
+import { devCareersContent } from "@/content/dev/careers";
 import { PHONE_DEFAULTS, type CollaborationsContent } from "@/content/collab-types";
 import * as s from "@/content/schemas";
 import { SECTION_KEYS, type SectionKey } from "@/lib/admin/section-meta";
@@ -24,6 +25,7 @@ export const sectionSchemas: Record<SectionKey, z.ZodType<unknown>> = {
   contact: s.contactSchema,
   footer: s.footerSchema,
   allWork: s.allWorkSchema,
+  careers: s.careersSchema,
 };
 
 /** Built-in content (the dev files). Used when the database has nothing valid for a section, and by "Reset to default". */
@@ -53,6 +55,8 @@ export function defaultSection(key: SectionKey): unknown {
       return devClosingContent.footer;
     case "allWork":
       return devAllWork;
+    case "careers":
+      return devCareersContent;
     case "workIntro": {
       const { label, headingLead, headingEmphasis, intro, categories, emptyTitle, emptyBody, contact } = devWork;
       return { label, headingLead, headingEmphasis, intro, categories, emptyTitle, emptyBody, contact };

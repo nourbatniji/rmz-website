@@ -13,6 +13,7 @@ import type {
 } from "./types";
 import type { AllWorkContent, PageBlock, PageCell, ProjectPage, WorkContent, WorkProject } from "./work-types";
 import type { ContactContent, FooterContent } from "./closing-types";
+import type { CareersContent } from "./careers-types";
 import { MAGNET_SCALE, PARTNER_SCALE, PHONE_SPEED, type CollaborationsContent } from "./collab-types";
 import { WORLD_ZOOM } from "./lens-world-defaults";
 import { MOTION_LIMITS, safeWebsiteUrl, SECTION_LIMIT, WIDTH_LIMITS, type WebsitePresentation } from "./website-presentation";
@@ -515,4 +516,83 @@ export const footerSchema: z.ZodType<FooterContent> = z.object({
   copyright: text,
   placeholderNote: text,
   toTop: required("Back-to-top text"),
+  careersLink: text.max(40).optional(),
+});
+
+/** Careers page (/careers), its job pages (/careers/[id]) and the application forms. Job ids are the addresses, so they must be unique. */
+/** "Senior Art Director" → "senior-art-director": the address is tidied rather than refused. */
+const toAddress = (v: unknown) =>
+  typeof v === "string"
+    ? v
+        .trim()
+        .toLowerCase()
+        .replace(/&/g, " and ")
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "")
+    : v;
+const jobIdText = z
+  .string()
+  .trim()
+  .min(1, "Address is required")
+  .max(80, "At most 80 characters")
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Lower-case letters, digits and single hyphens, e.g. senior-art-director")
+  .refine((v) => v !== "apply", "\"apply\" is reserved: choose another address");
+const jobId = z.preprocess(toAddress, jobIdText);
+/** A list of lines; a line left empty (just added with "+ Add") is skipped instead of blocking the draft. */
+const lines = (what: string, max: number) =>
+  z.preprocess((v) => (Array.isArray(v) ? v.filter((x) => !(typeof x === "string" && x.trim() === "")) : v), z.array(required(what).max(400)).max(max));
+export const careersSchema: z.ZodType<CareersContent> = z.object({
+  label: text.max(80),
+  headingLead: required("Heading").max(60),
+  headingEmphasis: text.max(60),
+  intro: text.max(600),
+  positionsHeading: required("Heading").max(60),
+  jobs: z
+    .array(
+      z.object({
+        id: jobId,
+        visible: z.boolean(),
+        title: required("Job title").max(120),
+        discipline: required("Discipline").max(60),
+        location: required("Location").max(80),
+        type: required("Employment type").max(40),
+        workplace: text.max(40),
+        posted: text.max(40),
+        summary: text.max(400),
+        role: text.max(2000),
+        responsibilities: lines("Line", 12),
+        requirements: lines("Line", 12),
+        niceToHave: lines("Line", 8),
+      }),
+    )
+    .max(30)
+    .superRefine((jobs, ctx) => {
+      const seen = new Set<string>();
+      jobs.forEach((j, i) => {
+        if (seen.has(j.id)) ctx.addIssue({ code: "custom", path: [i, "id"], message: "Two roles have this address: each needs its own" });
+        seen.add(j.id);
+      });
+    }),
+  noRoles: z
+    .object({
+      intro: text.max(600),
+      showStatus: z.boolean().optional(),
+      status: text.max(200),
+      label: text.max(80),
+      headingLead: required("Heading").max(60),
+      headingEmphasis: text.max(60),
+      body: text.max(600),
+    })
+    .optional(),
+  open: z.object({
+    label: text.max(80),
+    headingLead: required("Heading").max(60),
+    headingEmphasis: text.max(60),
+    body: text.max(600),
+    checklist: lines("Line", 5),
+    button: required("Button text").max(40),
+  }),
+  offer: lines("Line", 10),
+  process: z.array(z.object({ title: required("Step name").max(60), body: text.max(240) })).max(6),
+  email: z.string().trim().regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, "Enter an email address"),
 });
