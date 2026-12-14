@@ -1,4 +1,5 @@
 import { Collaborations } from "@/components/home/collaborations/Collaborations";
+import { LogoSquares } from "@/components/brand/logo-squares/LogoSquares";
 import { SiteHeader } from "@/components/shell/SiteHeader";
 import { AnchorNavigator } from "@/components/shell/AnchorNavigator";
 import type { SectionKey } from "@/lib/admin/section-meta";
@@ -22,6 +23,7 @@ import { getSelectedWork, getWorkContent } from "@/lib/content/work";
  * Homepage in the approved canvas order:
  * hero → showreel corridor → statement → About (scroll-linked scrubber, Journey V2 layout) → services (orbital lens) → Minds → Selected work (the red line through the projects chosen in the dashboard; links to /work/[slug] and to /work) → collaborations → contact form (C01-D aperture reveal, the footer's curtain) → footer.
  * Sections not built yet are compact dev markers (DevSectionPlaceholder, currently none).
+ * Over the whole page: the logo's three squares (LogoSquares, docs/logo-squares.md), full page only — never in the one-section previews.
  *
  * `draft` = admin preview: reads the unpublished draft content instead of the published content.
  * `only` = admin preview of ONE section on its own (the editor shows just the section being edited). Never used by the public site.
@@ -66,6 +68,7 @@ export async function HomePage({ draft = false, only }: { draft?: boolean; only?
       <Minds content={minds} />
       {archive}
       <FooterUnfold cover={<ClosingCover logos={<Collaborations content={collaborations} anchorId={null} />} form={<ContactReveal content={contact} anchorId={null} />} />} coverAnchor="collaborations" formAnchor="contact" content={footer} />
+      <LogoSquares settings={site.squares} />
     </main>
   );
 }

@@ -65,6 +65,7 @@ const headline = z.object({ lead: text, emphasis: text });
 export const siteSchema: z.ZodType<SiteContent> = z.object({
   brand: z.object({ name: required("Brand name"), logo: imageRefSchema.nullable() }),
   nav: z.array(z.object({ label: required("Label"), href: linkSchema })).min(1).max(6),
+  squares: z.object({ enabled: z.boolean(), speed: z.enum(["fast", "slow"]) }).optional(),
 });
 
 export const heroSchema: z.ZodType<HeroContent> = z.object({

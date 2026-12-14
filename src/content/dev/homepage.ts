@@ -36,6 +36,7 @@ export const devHomepageContent: HomepageContent = {
       { label: "Studio", href: "#minds" },
       { label: "Contact", href: "#contact" },
     ],
+    squares: { enabled: true, speed: "fast" },
   },
   hero: {
     headline: { lead: "One wall.", emphasis: "Three faces." },
