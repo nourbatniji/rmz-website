@@ -147,10 +147,10 @@ export function OrbitServices({ content, services, variant, id = "services-orbit
   useEffect(() => {
     const el = stageRef.current;
     if (!el) return;
-    const ro = new ResizeObserver(([{ contentRect }]) => {
-      setBox({ w: Math.round(contentRect.width), h: Math.round(contentRect.height) });
-    });
-    ro.observe(el);
+    // Read client size (content + padding, like before) inside the observer callback, where layout is already
+    // up to date so the read costs nothing. contentRect alone would drop the padding and shrink the dial.
+    const ro = new ResizeObserver(() => setBox({ w: el.clientWidth, h: el.clientHeight }));
+    ro.observe(el, { box: "border-box" });
     return () => ro.disconnect();
   }, [mobile, scrollLinked]);
 
@@ -241,8 +241,9 @@ export function OrbitServices({ content, services, variant, id = "services-orbit
     if (!mobScroll) return;
     const pin = mPinRef.current;
     if (!pin) return;
-    const ro = new ResizeObserver(([{ contentRect }]) => setPinH(Math.round(contentRect.height)));
-    ro.observe(pin);
+    // clientHeight includes the pin's padding (18 + 20 px): the dial's room is sized from that, as before.
+    const ro = new ResizeObserver(() => setPinH(pin.clientHeight));
+    ro.observe(pin, { box: "border-box" });
     return () => ro.disconnect();
   }, [mobScroll, N]);
 
