@@ -1,5 +1,5 @@
 /** Client-safe metadata about the editable homepage sections (no server imports). */
-export const SECTION_KEYS = ["site", "hero", "corridor", "statement", "featured", "services", "lens", "minds", "workIntro", "collaborations", "contact", "footer", "allWork"] as const;
+export const SECTION_KEYS = ["site", "hero", "corridor", "statement", "featured", "services", "lens", "minds", "workIntro", "collaborations", "contact", "footer", "allWork", "careers"] as const;
 export type SectionKey = (typeof SECTION_KEYS)[number];
 
 export function isSectionKey(v: string): v is SectionKey {
@@ -19,7 +19,7 @@ export type SectionMeta = {
 };
 
 export const SECTION_META: Record<SectionKey, SectionMeta> = {
-  site: { label: "Header and menu", about: "Brand name, logo and the links in the top menu.", anchor: "top", group: "site" },
+  site: { label: "Header and menu", about: "Brand name, logo, the links in the top menu and the logo squares.", anchor: "top", group: "site" },
   hero: { label: "Top banner", about: "The three banners: each one's headline, selector label and artwork, plus the shared tagline and link.", anchor: "top", group: "page" },
   corridor: { label: "Showreel video", about: "The big showreel video, its cover image and the words around it.", anchor: "showreel", group: "page" },
   statement: { label: "Statement", about: "The one-sentence statement and the words that rotate in it.", anchor: "statement", group: "page" },
@@ -32,13 +32,14 @@ export const SECTION_META: Record<SectionKey, SectionMeta> = {
   footer: { label: "Footer", about: "The closing footer: headline, big contact link, email, studio text, link lists, social links and small print.", anchor: "footer", group: "page" },
   workIntro: { label: "Selected work", about: "The homepage's Selected work (the red line): which published projects it shows and in what order, its heading and intro, the closing line after the last project, and the filter names used on All Work.", anchor: "work", group: "page" },
   allWork: { label: "All Work page", about: "The page at /work that lists every published project: its heading and an optional introduction. The cards come from Projects.", anchor: "top", group: "other", preview: "/admin/preview/work" },
+  careers: { label: "Careers page", about: "The page at /careers: its heading and introduction, the open roles (each with its own page at /careers/<address>), the open-applications invitation, what you offer and how you hire. Applications arrive in Messages.", anchor: "top", group: "other", preview: "/admin/preview/careers" },
 };
 
 /** Sidebar order for the "Homepage" group (page order). */
 export const PAGE_ORDER: SectionKey[] = ["hero", "corridor", "statement", "featured", "services", "lens", "minds", "workIntro", "collaborations", "contact", "footer"];
 
 /** Pages other than the homepage, after the homepage sections. */
-export const OTHER_PAGES: SectionKey[] = ["allWork"];
+export const OTHER_PAGES: SectionKey[] = ["allWork", "careers"];
 
 /** Every editable section in dashboard order: the shared header, the homepage top to bottom, then the other pages. */
 export const EDITOR_ORDER: SectionKey[] = ["site", ...PAGE_ORDER, ...OTHER_PAGES];

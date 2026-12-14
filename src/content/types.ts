@@ -76,7 +76,12 @@ export type NavItem = { label: string; href: string };
 export type SiteContent = {
   brand: { name: string; logo: ImageRef | null };
   nav: NavItem[];
+  /** The logo's three squares travelling through the homepage (docs/logo-squares.md). Missing in older saved content = on, fast. */
+  squares?: LogoSquaresSettings;
 };
+
+/** "fast" = the lively first version (default); "slow" = the calm glide. */
+export type LogoSquaresSettings = { enabled: boolean; speed: "fast" | "slow" };
 
 /** Statement: a fixed sentence whose final word rotates. Timing/animation live in code. */
 export type StatementContent = {

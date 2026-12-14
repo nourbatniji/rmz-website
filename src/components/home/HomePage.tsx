@@ -1,3 +1,4 @@
+import { LogoSquares } from "@/components/brand/logo-squares/LogoSquares";
 // Styles of the sections that are code-split (lazy-sections.tsx). Their components load later, so their stylesheets are imported here, with the page,
 // in the order the page had before: the server HTML of every section is styled from the first paint (no unstyled flash, no height change).
 import { SiteHeader } from "@/components/shell/SiteHeader";
@@ -21,6 +22,7 @@ import { LazyAbout, LazyClosing, LazyCollaborations, LazyCorridor, LazyContact, 
  * Homepage in the approved canvas order:
  * hero → showreel corridor → statement → About (scroll-linked scrubber, Journey V2 layout) → services (orbital lens) → Minds → Selected work (the red line through the projects chosen in the dashboard; links to /work/[slug] and to /work) → collaborations → contact form (C01-D aperture reveal, the footer's curtain) → footer.
  * Sections not built yet are compact dev markers (DevSectionPlaceholder, currently none).
+ * Over the whole page: the logo's three squares (LogoSquares, docs/logo-squares.md), full page only — never in the one-section previews.
  *
  * Below the first view, each section is server-rendered in full but hydrated only on approach (LazySection + code-split chunks), so the first view's
  * main thread is not spent on sections the visitor has not reached. Only the hero hydrates immediately.
@@ -55,6 +57,7 @@ export async function HomePage({ draft = false, only }: { draft?: boolean; only?
       contact: <LazyContact content={contact} />,
       footer: <FooterCompact content={footer} />,
       allWork: null, // not a homepage section: its preview is /admin/preview/work
+      careers: null, // not a homepage section: its preview is /admin/preview/careers
     }[only];
     return <main id="top"><AnchorNavigator />{one}</main>;
   }
@@ -69,6 +72,7 @@ export async function HomePage({ draft = false, only }: { draft?: boolean; only?
       <LazySection name="minds"><LazyMinds content={minds} /></LazySection>
       <LazySection name="work">{archive}</LazySection>
       <LazySection name="closing"><LazyClosing collaborations={collaborations} contact={contact} footer={footer} /></LazySection>
+      <LogoSquares settings={site.squares} />
     </main>
   );
 }

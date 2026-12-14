@@ -188,7 +188,7 @@ importers:
         specifier: ^1.2.1
         version: 1.2.1
       '@prisma/adapter-neon':
-        specifier: ^7.10.1
+        specifier: 7.10.1
         version: 7.10.1
       '@prisma/adapter-pg':
         specifier: ^7.10.1

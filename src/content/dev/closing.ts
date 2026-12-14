@@ -51,6 +51,7 @@ export const devClosingContent: ClosingContent = {
         { label: "Collaborations", href: "/#collaborations" },
       ],
     },
+    careersLink: "Careers",
     services: { heading: "What we do", items: ["Brand identity", "Campaigns", "Content production", "Digital and web", "Growth"] },
     elsewhere: {
       heading: "Elsewhere",

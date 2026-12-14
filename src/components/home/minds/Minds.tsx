@@ -19,6 +19,7 @@ import { responsiveImg } from "@/lib/media/responsive";
  * horizontal scroller; one fin is open at a time as a cream card whose portrait is sized as close to the desktop's 520 × 380 as the screen
  * allows (see minds.css). A counter sits in the red space above, prev/next buttons below; the opened fin settles at the left gutter.
  * Horizontal browsing never takes over vertical page scrolling: no wheel capture, no pinning, no scroll mapping.
+ * Phone / tablet: when the visitor's sideways swipe stops, one of the fins then on screen, picked at random, opens on its own (no tap needed).
  *
  * Desktop entrance: the columns grow DOWNWARD from their fixed top edge as the page scrolls (shuffled per-column offsets) — ONCE per mount.
  * Until approved names/roles/biographies/portraits exist, entries are labelled temporary placeholders.
@@ -38,6 +39,8 @@ const DEMO_HOLD_MS = 1800;
 const DEMO_SETTLE_MS = 1100;
 /** Any of these inside the section ends the demo at once: the visitor has taken over. */
 const DEMO_STOP = ["pointerdown", "touchstart", "keydown", "focusin"] as const;
+/** Phone / tablet: a swipe counts as stopped once the track has been still this long (covers momentum scrolling), then a random fin on screen opens. */
+const SWIPE_IDLE_MS = 160;
 
 // Desktop reveal: each column has its own slot 0…n−1 in ONE shuffled permutation per page load (module-level, so remounts/strict mode reuse it).
 // The slot only offsets when that column starts/finishes growing (irregular, not left→right) — never positions, content or state.
@@ -384,6 +387,81 @@ export function Minds({ content }: { content: MindsContent }) {
     mq.addEventListener("change", end);
     return end;
   }, [n, initial, settleFin]);
+
+  // ── Phone / tablet: a sideways swipe opens a random mind. When the visitor's swipe (finger or trackpad) has stopped — momentum included — one of the
+  // closed fins then mostly on screen, picked at random, opens and settles at the left gutter, the same move a tap makes; the strip stays where they
+  // swiped. Only the visitor's own sideways swipes count: vertical page scrolling, taps and the track's own settling moves never trigger it. Never on desktop.
+  useEffect(() => {
+    const s = scrollerRef.current;
+    const list = listRef.current;
+    if (!s || !list || n < 2) return;
+    const mq = window.matchMedia(DESKTOP);
+    let swiping = false; // a sideways swipe by the visitor is under way (or still coasting)
+    let down = false; // a finger is on the track
+    let x0 = 0;
+    let y0 = 0;
+    let idle = 0;
+    const openRandom = () => {
+      idle = 0;
+      if (!swiping || down) return;
+      swiping = false;
+      if (mq.matches) return;
+      const sr = s.getBoundingClientRect();
+      const cur = selRef.current;
+      const shown: number[] = [];
+      list.querySelectorAll<HTMLElement>(".mind").forEach((el, i) => {
+        if (i === cur) return;
+        const r = el.getBoundingClientRect();
+        if (r.width > 0 && Math.min(r.right, sr.right) - Math.max(r.left, sr.left) >= r.width * 0.6) shown.push(i);
+      });
+      if (!shown.length) return;
+      const i = shown[Math.floor(Math.random() * shown.length)];
+      setSel(i);
+      settleFin(i, !reducedMotion());
+    };
+    const wait = () => {
+      window.clearTimeout(idle);
+      idle = window.setTimeout(openRandom, SWIPE_IDLE_MS);
+    };
+    const onScroll = () => {
+      if (swiping) wait();
+    };
+    const onTouchStart = (e: TouchEvent) => {
+      down = true;
+      x0 = e.touches[0]?.clientX ?? 0;
+      y0 = e.touches[0]?.clientY ?? 0;
+    };
+    const onTouchMove = (e: TouchEvent) => {
+      if (swiping || !e.touches[0]) return;
+      const dx = Math.abs(e.touches[0].clientX - x0);
+      if (dx > 8 && dx > Math.abs(e.touches[0].clientY - y0)) swiping = true;
+    };
+    const onTouchEnd = (e: TouchEvent) => {
+      if (e.touches.length) return;
+      down = false;
+      if (swiping) wait();
+    };
+    const onWheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+      swiping = true; // trackpad / mouse on a tablet browsing sideways
+      wait();
+    };
+    s.addEventListener("scroll", onScroll, { passive: true });
+    s.addEventListener("touchstart", onTouchStart, { passive: true });
+    s.addEventListener("touchmove", onTouchMove, { passive: true });
+    s.addEventListener("touchend", onTouchEnd, { passive: true });
+    s.addEventListener("touchcancel", onTouchEnd, { passive: true });
+    s.addEventListener("wheel", onWheel, { passive: true });
+    return () => {
+      window.clearTimeout(idle);
+      s.removeEventListener("scroll", onScroll);
+      s.removeEventListener("touchstart", onTouchStart);
+      s.removeEventListener("touchmove", onTouchMove);
+      s.removeEventListener("touchend", onTouchEnd);
+      s.removeEventListener("touchcancel", onTouchEnd);
+      s.removeEventListener("wheel", onWheel);
+    };
+  }, [n, settleFin]);
 
   // Click / tap / prev-next: open that column or fin (one at a time on every screen size) and bring it into view.
   const pick = (i: number) => {

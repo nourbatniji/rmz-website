@@ -19,16 +19,16 @@ import type { RedLineContent, RedLineProject } from "./red-line-data";
  * Then the aperture closes, the line shrinks back to the square and the square travels to where the next line starts (each line starts at the
  * end nearest to where the previous one finished). The opening heading and the closing "full archive" line are the first and last stops.
  *
- * Scroll: native only (no wheel / touch capture, no snapping). A tall track and a sticky stage under the fixed header, as the showreel corridor.
- * Scroll picks the stop (every --rl-u of scroll, switching halfway between two stops); the move to it then plays at its own pace (MOVE_MS)
- * and always finishes, however fast the page was scrolled, so the line always reaches its end and nothing is left half-drawn. Scrolling up
- * plays the same move backwards. Every project the line reaches then stays open for HOLD_MS before it moves on, even if the page has
- * scrolled further; the line goes one stop at a time. If the page runs more than a stop ahead (a fast scroll), the holds shorten and the
- * moves speed up (at most 3×). The closing line has its own stretch of scroll (1.5 steps past its stop) before the section lets go, so it
- * stops on screen too; once the page is in that stretch the line hurries to it.
- * The gate: the page does not leave the section until the line has shown everything on the way out — going down it must have reached the
- * closing line ("view all work"), going up the opening heading, each held for GATE_READ_MS. Until then scrolling stops at the section's edge
- * (the stage stays pinned while the line plays on at up to MAX_BOOST). Section links in the header and other jumps pass straight through.
+ * Scroll: one scroll = one stop. A tall track and a sticky stage under the fixed header, as the showreel corridor; while the stage is pinned
+ * each scroll of the wheel / trackpad (however hard: its momentum belongs to it), each swipe and each arrow / page / space key moves the line
+ * exactly one stop: the opening, then one project after another, then the closing. The move plays at its own pace (MOVE_MS) and always
+ * finishes, so the line always reaches its end; scrolling the other way plays it backwards, also from the middle of a move. One more scroll may
+ * wait while the line is still on its way (the project in between then stays for QUEUED_HOLD_MS); further ones do nothing. The page's own
+ * scroll position follows the line to the stop's place (one --rl-u per stop), so the scrollbar stays true.
+ * Coming in and going out: a scroll that reaches the section from outside stops on the first stop on that side (the opening from above, the
+ * closing from below) and does nothing more. The page leaves only from those two, at rest: the next scroll up from the opening, down from the
+ * closing. So nobody passes the section without every project. Section links in the header, other jumps and the scrollbar pass freely; the
+ * line follows and the page settles on the nearest stop.
  * The frame loop runs only while the section is on screen and a move is playing.
  * Keyboard: Tab moves through the projects' names; focusing one that is not on screen scrolls to its stop.
  * Reduced motion / no JS (and the server render): no pin, no motion, the same content as a plain column (as the previous Selected work).
@@ -37,13 +37,21 @@ import type { RedLineContent, RedLineProject } from "./red-line-data";
  */
 
 const REDUCED = "(prefers-reduced-motion: reduce)";
-const STEPS_EXTRA = 2.5; // stops = opening + projects + closing, then 1.5 more steps on the closing before the section lets go (it stops there too)
-const MOVE_MS = 2400; // one move, from a stop at rest to the next one at rest
-const HOLD_MS = 1500; // once a project is open with its name up, it stays still at least this long before the line moves on
-const HOLD_FAST_MS = 700; // …when the page has already run more than a stop ahead (a fast scroll, the closing's stretch, or held at the edge)
-const MAX_BOOST = 2.2; // the fastest a move plays when the line is catching up with the page
-const GATE_READ_MS = 1200; // the closing line (going down) / the opening heading (going up) stays at least this long before the page may leave
-const HYST = 0.08; // of a step: how far past the halfway point the scroll must go before the stop changes (no flicker on the boundary)
+const STEPS_EXTRA = 1; // stops = opening + projects + closing, one step of page scroll apart: the opening is the section's top edge, the closing its bottom edge
+const MOVE_MS = 2100; // one move, from a stop at rest to the next one at rest
+const QUEUED_HOLD_MS = 600; // a project that has just opened stays at least this long when the next scroll is already waiting
+const MAX_BOOST = 2.2; // the fastest a move plays when the line is more than a stop behind (a scrollbar drag)
+const HYST = 0.08; // of a step: how far past the halfway point a scrollbar drag must go before the stop changes (no flicker on the boundary)
+const SIL = 200; // ms of wheel silence that ends one scroll (a trackpad's momentum is part of the scroll that started it)
+const THR = 30; // px of wheel travel that counts as a scroll
+const SWIPE = 40; // px of finger travel that counts as a swipe
+const BUSY_MS = 600; // after a step nothing counts as a new scroll for this long
+const ENTER_MS = 400; // …and after the page has stopped on the section's first stop
+const NOTCH_MS = 50; // a mouse wheel's notches come at least this far apart (a trackpad's events and its momentum come every frame)…
+const AGAIN_MS = 1000; // …a wheel kept turning without a pause counts as the next scroll only this long after the last one…
+const REST_MS = 400; // …and once the line has rested this long
+const GLIDE_MS = 700; // the page's own scroll position follows the line to the stop's place
+const SETTLE_MS = 140; // after a scrollbar drag or a jump ends inside the section, the page settles on the nearest stop
 const LINE = 2; // px, the line and the aperture's edges
 
 const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
@@ -127,6 +135,7 @@ export function RedLineWork({ content, projects }: { content: RedLineContent; pr
     let alive = true;
     let stops: Stop[] = [];
     let U = 600; // scroll per stop (the track's extra height / number of steps, as set in CSS)
+    let span = U * (n + STEPS_EXTRA); // the pinned range: the page's scroll from the opening stop to the closing stop
     let sq = 12;
     let pinTop = 0;
     let shown = -1; // stop on screen
@@ -134,8 +143,8 @@ export function RedLineWork({ content, projects }: { content: RedLineContent; pr
     let open = 0; // how far its aperture is open
     let inView = false;
     let q = -1; // where the line is: -1 = opening … n = closing; whole numbers = a stop at rest
-    let goal = -1; // the stop the scroll position asks for
-    let openedAt = -Infinity; // when the line last arrived at a project (it holds there for a while)
+    let goal = -1; // the stop the visitor has scrolled to (the line is there or on its way)
+    let openedAt = -Infinity; // when the line last arrived at a project
     let restAt = -Infinity; // when the line last came to rest at any stop
     let raf = 0;
     let last = 0;
@@ -153,6 +162,7 @@ export function RedLineWork({ content, projects }: { content: RedLineContent; pr
     const widthOf = (el: HTMLElement | null, w: number) => {
       if (el) writes.push(() => { el.style.width = px(w); });
     };
+    /** Keeps the CSS size of a heavy line unless its longest word would not fit; then shrinks it (a name never breaks inside a word). */
     function* fitType(el: HTMLElement | null): Generator<void, void> {
       if (el) writes.push(() => { el.style.fontSize = ""; });
       yield;
@@ -167,29 +177,53 @@ export function RedLineWork({ content, projects }: { content: RedLineContent; pr
         yield;
       }
     }
+    /** A long name at the larger size: smaller until it takes at most `max` lines (it never breaks inside a word). */
+    function* capLines(el: HTMLElement | null, max: number): Generator<void, void> {
+      if (!el) return;
+      for (let k = 0; k < 6; k++) {
+        const fs = parseFloat(el.style.fontSize || getComputedStyle(el).fontSize) || 40;
+        const lh = parseFloat(getComputedStyle(el).lineHeight) || fs * 0.92;
+        if (Math.round(el.offsetHeight / lh) <= max || fs <= 36) return;
+        const size = px(Math.max(36, Math.floor(fs * 0.9)));
+        writes.push(() => { el.style.fontSize = size; });
+        yield;
+      }
+    }
     const layout = () => {
       const W = pin.clientWidth, H = pin.clientHeight;
       if (!W || !H) return;
       const desk = W >= 1024;
       sq = desk ? 12 : 9;
       pinTop = parseFloat(getComputedStyle(pin).top) || 0;
-      U = Math.max(1, (track.offsetHeight - pin.offsetHeight) / (n + STEPS_EXTRA));
+      span = Math.max(1, track.offsetHeight - pin.offsetHeight);
+      U = span / (n + STEPS_EXTRA);
       const M = desk ? clamp(W * 0.0667, 40, 96) : clamp(W * 0.0513, 16, 32);
-      const top = desk ? clamp(H * 0.06, 24, 56) : clamp(H * 0.04, 12, 32);
-      const avail = Math.max(240, H - top - (desk ? 72 : 56)); // the rail sits below this
+      const top = desk ? clamp(H * 0.03, 18, 40) : clamp(H * 0.035, 12, 28);
+      const avail = Math.max(240, H - top - (desk ? 56 : 50)); // the rail sits below this
 
       function* words(el: HTMLElement): Generator<void, Stop> {
         const small = part(el, ".rl-kick"), mask = part(el, ".rl-tmask"), below = part(el, ".rl-below");
         const cw = W - 2 * M;
         widthOf(small, cw);
         widthOf(mask, cw);
-        widthOf(below, Math.min(cw, desk ? 560 : 420));
-        yield* fitType(part(mask, ".rl-h"));
-        const kh = small?.offsetHeight ?? 0, hh = mask?.offsetHeight ?? 0, bh = below?.offsetHeight ?? 0;
-        const kg = small ? (desk ? 24 : 14) : 0;
+        widthOf(below, Math.min(cw, desk ? 700 : 460));
+        const head = part(mask, ".rl-h");
+        yield* fitType(head);
+        const kh = small?.offsetHeight ?? 0, bh = below?.offsetHeight ?? 0;
+        let hh = mask?.offsetHeight ?? 0;
+        const kg = small ? (desk ? 28 : 16) : 0;
         const lg = desk ? clamp(H * 0.05, 28, 56) : clamp(H * 0.04, 20, 40);
-        const bg = desk ? 28 : 22;
-        const y0 = top + Math.max(0, (avail - (kh + kg + hh + lg + bg + bh)) / 2);
+        const bg = desk ? 32 : 24;
+        const rest = kh + kg + lg + bg + bh;
+        // a long heading (dashboard words) on a short screen: smaller, so the whole block stays on the stage
+        for (let k = 0; k < 4 && head && hh > 0 && rest + hh > avail; k++) {
+          const fs = parseFloat(head.style.fontSize || getComputedStyle(head).fontSize) || 40;
+          const size = px(Math.max(32, Math.floor(fs * Math.max(0.5, (avail - rest) / hh))));
+          writes.push(() => { head.style.fontSize = size; });
+          yield;
+          hh = mask?.offsetHeight ?? 0;
+        }
+        const y0 = top + Math.max(0, (avail - (rest + hh)) / 2);
         place(small, M, y0);
         place(mask, M, y0 + kh + kg);
         const ly = y0 + kh + kg + hh + lg;
@@ -199,7 +233,7 @@ export function RedLineWork({ content, projects }: { content: RedLineContent; pr
           rise: (mask?.firstElementChild as HTMLElement | null) ?? null, riseBy: hh * 1.04,
           fades: [small, below].filter((e): e is HTMLElement => !!e),
         };
-      };
+      }
 
       function* project(el: HTMLElement, i: number): Generator<void, Stop> {
         const ar = ratios[i], frame = frames[i + 1];
@@ -215,45 +249,53 @@ export function RedLineWork({ content, projects }: { content: RedLineContent; pr
           // Upright, square and 4:3 work: the frame takes the height, the words stand beside it.
           setShape("side", "start");
           let fh = avail, fw = fh * ar;
-          if (fw > W * 0.42) {
-            fw = W * 0.42;
+          if (fw > W * 0.46) {
+            fw = W * 0.46;
             fh = fw / ar;
           }
           const gap = clamp(W * 0.039, 40, 64);
-          const tw = clamp(W - 2 * M - fw - gap, 260, 560);
+          const tw = clamp(W - 2 * M - fw - gap, 280, 680);
           widthOf(mask, tw);
           widthOf(meta, tw);
           yield* fitType(name);
-          const nh = mask?.offsetHeight ?? 0, mh = meta?.offsetHeight ?? 0, th = nh + 28 + mh, gw = fw + gap + tw;
+          yield* capLines(name, 3);
+          const nh = mask?.offsetHeight ?? 0, mh = meta?.offsetHeight ?? 0, th = nh + 32 + mh, gw = fw + gap + tw;
           const x0 = clamp((W - gw) / 2 + (i % 2 ? -1 : 1) * W * 0.04, M, Math.max(M, W - M - gw));
           R = { x: x0, y: top + (avail - fh) / 2, w: fw, h: fh };
           const ty = clamp(R.y + fh / 2 - th / 2, top, Math.max(top, top + avail - th));
           place(mask, x0 + fw + gap, ty);
-          place(meta, x0 + fw + gap, ty + nh + 28);
+          place(meta, x0 + fw + gap, ty + nh + 32);
         } else if (desk) {
           // Wide work: the name under the frame's lower edge, the details right-aligned under its right end (under the name when the frame
           // is too narrow for both). The frame is as large as the words under it allow: measured, then solved again (a narrower frame can
           // wrap the name onto more lines).
-          const maxW = clamp(W * 0.62, 560, 1040), metaW = 300, mg = 40;
+          const maxW = clamp(W * 0.72, 600, 1360), metaW = clamp(W * 0.21, 270, 360), mg = clamp(W * 0.028, 32, 48);
           let fw = maxW, fh = fw / ar, side = true, nameW = 0, nh = 0, mh = 0;
           function* measure(): Generator<void, number> {
-            side = fw - metaW - mg >= 280;
+            side = fw - metaW - mg >= 260;
             nameW = side ? fw - metaW - mg : Math.max(fw, 320);
             setShape("wide", side ? "end" : "start");
             widthOf(mask, nameW);
             widthOf(meta, side ? metaW : nameW);
             yield* fitType(name);
+            yield* capLines(name, 2);
             nh = mask?.offsetHeight ?? 0;
             mh = meta?.offsetHeight ?? 0;
             return side ? Math.max(nh, mh) : nh + 20 + mh;
-          };
-          for (let pass = 0; pass < 4; pass++) {
+          }
+          for (let pass = 0; pass < 6; pass++) {
             const fit = Math.min(maxW / ar, Math.max(140, avail - 24 - (yield* measure())));
             if (Math.abs(fit - fh) < 0.5) break;
-            fh = fit;
+            fh = pass > 1 ? Math.min(fh, fit) : fit; // a name that keeps changing its number of lines: the frame only gets smaller from here
             fw = fh * ar;
           }
-          const th = yield* measure();
+          let th = yield* measure();
+          if (fh + 24 + th > avail + 0.5) {
+            // still too tall (the last narrowing put the name on one more line): smaller, so nothing runs into the rail
+            fh = Math.max(140, avail - 24 - th);
+            fw = fh * ar;
+            th = yield* measure();
+          }
           const x = M + (W - 2 * M - fw) * [0.5, 0.22, 0.78, 0.36, 0.64][i % 5];
           const y0 = top + Math.max(0, (avail - (fh + 24 + th)) / 2);
           R = { x, y: y0, w: fw, h: fh };
@@ -264,12 +306,13 @@ export function RedLineWork({ content, projects }: { content: RedLineContent; pr
         } else {
           // Phones and tablets: the frame, then the name and the details under it.
           setShape("stack", "start");
-          const cw = Math.min(W - 2 * M, 640), cx = (W - cw) / 2;
+          const cw = Math.min(W - 2 * M, 680), cx = (W - cw) / 2;
           widthOf(mask, cw);
           widthOf(meta, cw);
           yield* fitType(name);
+          yield* capLines(name, 3);
           const nh = mask?.offsetHeight ?? 0, mh = meta?.offsetHeight ?? 0, textH = 20 + nh + 14 + mh;
-          const maxH = Math.max(avail * 0.28, Math.min(avail * (ar < 1 ? 0.6 : 0.5), avail - textH));
+          const maxH = Math.max(avail * 0.3, Math.min(avail * (ar < 1 ? 0.66 : 0.56), avail - textH));
           let fw = cw, fh = fw / ar;
           if (fh > maxH) {
             fh = maxH;
@@ -292,7 +335,7 @@ export function RedLineWork({ content, projects }: { content: RedLineContent; pr
           rise: (mask?.firstElementChild as HTMLElement | null) ?? null, riseBy: (mask?.offsetHeight ?? 0) * 1.04,
           fades: meta ? [meta] : [],
         };
-      };
+      }
 
       const tasks = items.map((el, j) => j === 0 || j === n + 1 ? words(el) : project(el, j - 1));
       const pending = new Set(tasks.keys());
@@ -423,134 +466,328 @@ export function RedLineWork({ content, projects }: { content: RedLineContent; pr
     };
     syncRef.current = syncFilms;
 
-    // ── Scroll picks the stop; the move to it plays at its own pace and always finishes ──
-    const rawPos = () => -1 + (pinTop - track.getBoundingClientRect().top) / U; // past n in the closing's tail
-    const posOf = () => clamp(rawPos(), -1, n);
-    /** The stop the scroll position asks for: it changes a little past halfway between two stops (no flicker on the boundary). */
+    // ── One scroll = one stop. The line moves on the visitor's scrolls (wheel, swipe, keys), never on how far the page has travelled ──
+    const yIn = () => pinTop - track.getBoundingClientRect().top; // the page inside the section: 0 = the top edge (the opening), span = the bottom edge (the closing)
+    const within = (y: number) => y >= -1 && y <= span + 1; // the stage is pinned
+    const posOf = () => clamp(-1 + yIn() / U, -1, n);
+    /** The stop a page position asks for (a scrollbar drag, a jump): it changes a little past halfway between two stops (no flicker on the boundary). */
     const goalFrom = (g: number) => {
       const pos = posOf();
       while (g < n && pos > g + 0.5 + HYST) g++;
       while (g > -1 && pos < g - 0.5 - HYST) g--;
       return g;
     };
-    /** Straight to the stop the page is at (first paint, arriving from far away), without playing the moves on the way. */
-    const jump = () => {
-      goal = Math.round(posOf());
-      q = goal;
+    /** Straight to a stop, at rest, without playing the moves on the way. */
+    const land = (stop: number) => {
+      goal = stop;
+      q = stop;
       openedAt = -Infinity;
       restAt = -Infinity;
       draw(q);
     };
+    /** Straight to the stop the page is at (first paint, arriving from far away). */
+    const jump = () => land(Math.round(posOf()));
     const tick = (now: number) => {
       raf = 0;
       if (!inView) return jump();
       const dt = Math.min(64, Math.max(1, now - last));
       last = now;
-      goal = goalFrom(goal);
       if (goal === q) return;
-      // How far the page has run ahead of the line. Scroll already past the closing line's own stop (its tail, before the section lets go)
-      // counts double, so the line gets to the closing in time. Ahead by more than a stop: shorter holds, faster moves (at most 3×).
-      const pos = rawPos(), lag = Math.abs(pos - q) + Math.max(0, pos - n);
-      if (now - openedAt < (lag > 1.3 ? HOLD_FAST_MS : HOLD_MS)) {
-        // a project that has just opened stays on screen for a while, however far the page has scrolled on
+      if (now - openedAt < QUEUED_HOLD_MS) {
+        // the next scroll came while the line was still on its way: the project that has just opened stays a moment first
         raf = requestAnimationFrame(tick);
         return;
       }
-      // Moves go one stop at a time, so every project on the way opens and holds.
-      const dir = Math.sign(goal - q), next = dir > 0 ? Math.floor(q) + 1 : Math.ceil(q) - 1;
-      const step = (dt / MOVE_MS) * Math.min(MAX_BOOST, 1 + 2 * Math.max(0, lag - 1));
-      if (Math.abs(next - q) <= step) {
+      // One stop at a time. Further than one stop away (a second scroll already waiting, a scrollbar drag): a little faster.
+      const lag = Math.abs(goal - q), dir = Math.sign(goal - q), next = dir > 0 ? Math.floor(q) + 1 : Math.ceil(q) - 1;
+      const by = (dt / MOVE_MS) * Math.min(MAX_BOOST, 1 + 0.6 * Math.max(0, lag - 1));
+      if (Math.abs(next - q) <= by) {
         q = next;
         openedAt = stops[q + 1]?.proj ? now : -Infinity;
         restAt = now;
-      } else q += dir * step;
+      } else q += dir * by;
       draw(q);
       if (q !== goal) raf = requestAnimationFrame(tick);
     };
     const kick = () => {
-      if (!inView) return;
-      goal = goalFrom(goal);
-      if (raf || goal === q) return;
+      if (!inView || raf || goal === q) return;
       last = performance.now();
       raf = requestAnimationFrame(tick);
     };
-    const relayout = () => {
-      if (!alive) return;
-      layout();
-      draw(q);
-      kick();
-    };
 
-    // ── The gate: the page does not leave the section before the line has shown everything on the way out. Going down it must be resting on
-    //    the closing line, going up on the opening heading (each for GATE_READ_MS); until then wheel and touch scrolling stop at the section's
-    //    edge (the stage stays pinned while the line plays on), and anything else that carries the page past it (keys, the scrollbar, a touch
-    //    fling) is brought back to the edge. Section links (the header, AnchorNavigator) and other jumps the visitor did not scroll pass. ──
-    const yIn = () => pinTop - track.getBoundingClientRect().top; // 0 = the top edge, bottom() = the bottom edge
-    const bottom = () => track.offsetHeight - pin.offsetHeight;
-    const done = (down: boolean) => (down ? q === n : q === -1) && performance.now() - restAt >= GATE_READ_MS;
-    let navAt = -Infinity; // a section link or hash jump: let it through
-    let inputAt = -Infinity; // the visitor's own scrolling (wheel, touch, keys, pointer on the scrollbar)
+    let navAt = -Infinity; // a section link or hash jump: the page passes straight through
+    let inputAt = -Infinity; // the visitor's own scrolling…
+    let inputKind: "" | "wheel" | "touch" | "key" | "pointer" = ""; // …and what it came from (pointer = the scrollbar)
+    let userRun = false; // the scroll events now arriving come from the visitor's wheel, finger or keys (not the scrollbar, not a jump)
+    let scrollAt = -Infinity;
+    let lastY = yIn();
+    let leaving = 0; // ±1 while a scroll that began on the opening (up) / the closing (down) at rest takes the page out of the section
+    let held = false; // the page is in the section and belongs at the line's stop (until a scroll leaves, or a jump / the scrollbar takes it away)
+    let busy = 0; // until then nothing counts as a new scroll
+    let touching = false;
+    let settleT = 0;
+    let glideRaf = 0;
+    let glideEnd = 0;
     const passing = () => performance.now() - navAt < 1500 || playable.current.holding;
-    /** How far the page may move from y by d (px, + = down): all of d, or only up to an edge that is still closed. */
-    const allowed = (y: number, d: number) => {
-      const L = bottom();
-      if (d > 0 && y <= L + 1 && y + d > L && !done(true)) return Math.max(0, L - y);
-      if (d < 0 && y >= -1 && y + d < 0 && !done(false)) return Math.min(0, -y);
-      return d;
+    const gliding = () => glideRaf !== 0 || performance.now() < glideEnd;
+    /** The page's own scroll position follows the line to its stop (nothing moves on screen: the stage is pinned; the scrollbar stays true). */
+    const glide = () => {
+      cancelAnimationFrame(glideRaf);
+      glideRaf = 0;
+      held = true;
+      const y0 = window.scrollY, d = (goal + 1) * U - yIn();
+      if (Math.abs(d) < 1) return;
+      const t0 = performance.now();
+      const frame = (now: number) => {
+        const t = clamp((now - t0) / GLIDE_MS, 0, 1);
+        window.scrollTo(0, y0 + d * eio(t));
+        lastY = yIn();
+        if (t < 1) glideRaf = requestAnimationFrame(frame);
+        else {
+          glideRaf = 0;
+          glideEnd = now + 60; // its last scroll events
+        }
+      };
+      glideRaf = requestAnimationFrame(frame);
     };
-    const stopAtEdge = (e: Event, d: number) => {
-      inputAt = performance.now();
-      if (!d || passing()) return;
-      const y = yIn(), a = allowed(y, d);
-      if (a === d) return;
-      if (e.cancelable) e.preventDefault();
-      if (Math.abs(a) > 0.5) window.scrollBy(0, a);
+    /** The page may leave: the line rests on the opening (going up) / on the closing (going down). */
+    const canLeave = (dir: number) => q === goal && (dir > 0 ? q === n : q === -1);
+    /** One scroll: the next / previous stop. At most one more scroll waits while the line is still on its way; the rest do nothing. */
+    const step = (dir: number) => {
+      const to = clamp(goal + dir, -1, n);
+      if (to === goal || Math.abs(to - q) >= 2) return;
+      goal = to;
+      glide();
       kick();
+    };
+    let wg: { last: number; stamp: number; lastAbs: number; mode: "native" | "handled"; fired: boolean; at: number; sum: number; dec: boolean; inc: number } | null = null; // the wheel scroll in progress
+    /** The page has reached the section from outside: it stops on the first stop on that side, and the rest of that scroll does nothing more. */
+    const enter = (stop: number, now: number) => {
+      goal = stop;
+      leaving = 0;
+      held = true;
+      const d = (goal + 1) * U - yIn();
+      if (Math.abs(d) > 0.5) window.scrollBy(0, d);
+      lastY = (goal + 1) * U;
+      if (wg) {
+        wg.mode = "handled";
+        wg.fired = true;
+        wg.at = now;
+      }
+      busy = Math.max(busy, now + ENTER_MS);
+      kick();
+    };
+    const settle = () => {
+      settleT = 0;
+      if (!alive || !inView || touching || gliding()) return;
+      const y = yIn(), inside = within(y);
+      if (!inside || !userRun) {
+        // the scrollbar, a jump, or the page outside the section: the stop nearest to where the page came to rest (far away: straight there)
+        const s = clamp(Math.round(y / U) - 1, -1, n);
+        if (Math.abs(s - q) > 1.5) land(s);
+        else if (s !== goal) {
+          goal = s;
+          kick();
+        }
+      }
+      if (inside) glide();
+    };
+    const settleSoon = () => {
+      window.clearTimeout(settleT);
+      settleT = window.setTimeout(settle, SETTLE_MS);
     };
     const inDialog = (e: Event) => !!(e.target as Element | null)?.closest?.('[aria-modal="true"], [role="dialog"]');
+
+    // Wheel: one scroll = one stop, however hard. A scroll lasts until the wheel has been silent for SIL (a trackpad's momentum belongs to the
+    // scroll that started it) or until a clearly new push begins. On the opening (up) and the closing (down), once the line rests there, the
+    // scroll is the page's own and it leaves the section.
     const onWheel = (e: WheelEvent) => {
-      if (e.ctrlKey || inDialog(e)) return;
-      stopAtEdge(e, e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * window.innerHeight : e.deltaY);
+      if (e.ctrlKey || inDialog(e) || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * window.innerHeight : e.deltaY;
+      if (Math.abs(dy) < 0.5) return;
+      const now = performance.now(), a = Math.abs(dy), dir = dy > 0 ? 1 : -1;
+      inputAt = now;
+      inputKind = "wheel";
+      if (passing()) return;
+      const y = yIn(), seated = held || within(y);
+      const gap = wg ? e.timeStamp - wg.stamp : Infinity; // between the two events themselves, whenever they are handled
+      let fresh = !wg || now - wg.last > SIL;
+      if (!fresh && wg && wg.fired && now >= busy) {
+        // a trackpad's momentum keeps one scroll alive for seconds: a clear re-acceleration after the tail is a new scroll
+        if (a < wg.lastAbs) {
+          wg.dec = true;
+          wg.inc = 0;
+        } else if (wg.dec && a > wg.lastAbs * 1.2 + 2) wg.inc++;
+        if (wg.inc >= 3 && a >= 15) fresh = true;
+        // a mouse wheel kept turning, notch after notch, well after the line came to rest: the next scroll. (A trackpad's momentum arrives
+        // every frame, never in separate notches, so however long it lasts it stays part of the scroll that started it.)
+        else if (seated && q === goal && gap >= NOTCH_MS && a >= 24 && now - wg.at >= AGAIN_MS && now - restAt >= REST_MS) fresh = true;
+      }
+      if (!seated) {
+        // outside the section: the page's own scrolling…
+        if (fresh || !wg) {
+          wg = { last: now, stamp: e.timeStamp, lastAbs: a, mode: "native", fired: true, at: now, sum: 0, dec: false, inc: 0 };
+          leaving = 0;
+        } else {
+          wg.last = now;
+          wg.stamp = e.timeStamp;
+          wg.lastAbs = a;
+        }
+        // …until it reaches the section
+        if ((y < 0 && dy > 0 && y + dy >= 0) || (y > span && dy < 0 && y + dy <= span)) {
+          if (e.cancelable) e.preventDefault();
+          enter(y < 0 ? -1 : n, now);
+        }
+        return;
+      }
+      if (fresh || !wg) {
+        const out = canLeave(dir);
+        leaving = out ? dir : 0;
+        wg = { last: now, stamp: e.timeStamp, lastAbs: a, mode: out ? "native" : "handled", fired: now < busy, at: now, sum: 0, dec: false, inc: 0 };
+      } else {
+        wg.last = now;
+        wg.stamp = e.timeStamp;
+        wg.lastAbs = a;
+        if (wg.mode === "native" && !(leaving === dir && canLeave(dir))) {
+          // the scroll that brought the page here (or one that turned back at the edge): it does nothing more
+          wg.mode = "handled";
+          wg.fired = true;
+          wg.at = now;
+          leaving = 0;
+        }
+      }
+      if (wg.mode === "native") return;
+      if (e.cancelable) e.preventDefault();
+      if (wg.fired) return;
+      wg.sum += dy;
+      if (Math.abs(wg.sum) >= THR) {
+        wg.fired = true;
+        wg.at = now;
+        busy = now + BUSY_MS;
+        step(wg.sum > 0 ? 1 : -1);
+      }
     };
-    let touchY: number | null = null;
+
+    // Touch: decided when the finger starts to move (a swipe that begins outside the section is never taken over), one stop per swipe.
+    let tg: { x: number; y: number; on: boolean; mode: "" | "native" | "handled"; fired: boolean } | null = null;
     const onTouchStart = (e: TouchEvent) => {
-      touchY = e.touches.length === 1 ? e.touches[0].clientY : null;
+      touching = true;
+      window.clearTimeout(settleT);
+      inputAt = performance.now();
+      inputKind = "touch";
+      leaving = 0;
+      const t = e.touches[0];
+      tg = e.touches.length === 1 && t ? { x: t.clientX, y: t.clientY, on: (held || within(yIn())) && !passing() && !inDialog(e), mode: "", fired: false } : null;
     };
     const onTouchMove = (e: TouchEvent) => {
-      if (touchY === null || e.touches.length !== 1 || inDialog(e)) return;
-      const y = e.touches[0].clientY, d = touchY - y; // finger up = page down
-      touchY = y;
-      stopAtEdge(e, d);
+      inputAt = performance.now();
+      inputKind = "touch";
+      if (!tg || !tg.on || e.touches.length !== 1) return;
+      const t = e.touches[0], dx = tg.x - t.clientX, dy = tg.y - t.clientY; // finger up = page down
+      if (!tg.mode) {
+        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+        if (Math.abs(dx) > Math.abs(dy)) {
+          tg.mode = "native";
+          return;
+        }
+        const dir = dy > 0 ? 1 : -1;
+        if (canLeave(dir)) {
+          tg.mode = "native";
+          leaving = dir;
+        } else tg.mode = "handled";
+      }
+      if (tg.mode !== "handled") return;
+      if (e.cancelable) e.preventDefault();
+      if (!tg.fired && Math.abs(dy) >= SWIPE) {
+        tg.fired = true;
+        step(dy > 0 ? 1 : -1);
+      }
     };
+    const onTouchEnd = (e: TouchEvent) => {
+      if (e.touches.length) return;
+      touching = false;
+      tg = null;
+      settleSoon();
+    };
+
+    // Keys: the arrows, Page Up / Down and Space step like one scroll; Home and End jump like a link.
     const KEYS: Record<string, number> = { ArrowDown: 1, PageDown: 1, End: 1, " ": 1, ArrowUp: -1, PageUp: -1, Home: -1 };
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
       if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || !KEYS[e.key] || inDialog(e)) return;
-      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || (e.key === " " && !!t.closest("button, [role='button']")))) return;
+      if (e.key === "Home" || e.key === "End") {
+        navAt = performance.now();
+        return;
+      }
       const dir = e.key === " " && e.shiftKey ? -1 : KEYS[e.key];
       inputAt = performance.now();
-      if (passing()) return;
-      const y = yIn();
-      // already at an edge that is still closed: the key would only push past it
-      if ((dir > 0 && Math.abs(y - bottom()) <= 2 && !done(true)) || (dir < 0 && Math.abs(y) <= 2 && !done(false))) e.preventDefault();
+      inputKind = "key";
+      leaving = 0;
+      if (passing() || !(held || within(yIn()))) return;
+      if (canLeave(dir)) {
+        leaving = dir;
+        return;
+      }
+      e.preventDefault();
+      step(dir);
     };
     const onPointer = () => {
       inputAt = performance.now();
+      inputKind = "pointer";
     };
-    let lastY = yIn();
-    const onScrollGate = () => {
-      const y = yIn(), L = bottom(), was = lastY;
+
+    // The page's own scroll position. The visitor's scrolling (wheel, finger, keys) never carries the page through the section: reaching it
+    // from outside stops on the first stop on that side, and inside it the page stays at the line's stop (an approach scroll's momentum, a
+    // fling, a key that slipped through) until a scroll leaves from the opening / the closing. The scrollbar and jumps (section links, a
+    // typed #hash, focus) move freely; the line follows them and the page then settles on the nearest stop.
+    const onScroll = () => {
+      const now = performance.now(), y = yIn(), was = lastY;
       lastY = y;
-      if (passing() || performance.now() - inputAt > 1500) return; // a jump the visitor did not scroll: let it through
-      if (was <= L + 1 && y > L + 1 && !done(true)) {
-        window.scrollBy(0, L - y);
-        lastY = L;
-        kick();
-      } else if (was >= -1 && y < -1 && !done(false)) {
-        window.scrollBy(0, -y);
-        lastY = 0;
-        kick();
+      if (!inView) {
+        held = false;
+        return;
       }
+      // the visitor's own scrolling: it starts within a moment of a wheel / touch / key event and lasts while the scroll events keep coming (a fling)
+      userRun = now - inputAt < 500 ? inputKind !== "pointer" : userRun && now - scrollAt < 200;
+      scrollAt = now;
+      if (gliding()) return;
+      const inside = within(y);
+      if (userRun && !passing() && (inside || held) && !(leaving !== 0 && Math.sign(y - was) === leaving)) {
+        if (!held) enter(was < -1 ? -1 : was > span + 1 ? n : y < span / 2 ? -1 : n, now);
+        else {
+          const d = (goal + 1) * U - y;
+          if (Math.abs(d) > 0.5) {
+            window.scrollBy(0, d);
+            lastY = y + d;
+          }
+        }
+        settleSoon();
+        return;
+      }
+      held = inside;
+      if (!passing()) {
+        // the scrollbar, the page outside the section: the line follows to the stop next to it; further away is decided where the page comes to rest
+        const to = goalFrom(goal);
+        if (Math.abs(to - q) <= 1.5) {
+          goal = to;
+          kick();
+        }
+      }
+      settleSoon();
+    };
+    const relayout = () => {
+      if (!alive) return;
+      const seat = inView && !touching && !gliding() && !passing() && performance.now() - scrollAt > 300 && within(yIn());
+      layout();
+      draw(q);
+      if (seat) {
+        // the stops have moved (a resize): the page stays on the line's stop
+        const d = (goal + 1) * U - yIn();
+        if (Math.abs(d) > 1) window.scrollBy(0, d);
+        lastY = yIn();
+      }
+      kick();
     };
     const onNav = (e: Event) => {
       if (e.type === "click") {
@@ -566,7 +803,7 @@ export function RedLineWork({ content, projects }: { content: RedLineContent; pr
       navAt = performance.now();
     };
     let gateOn = false;
-    /** The gate listens only while the section is on screen (a wheel listener that can cancel scrolling costs the page otherwise). */
+    /** Wheel, touch and keys are listened to only while the section is on screen (a wheel listener that can cancel scrolling costs the page otherwise). */
     const gate = (on: boolean) => {
       if (on === gateOn) return;
       gateOn = on;
@@ -575,16 +812,22 @@ export function RedLineWork({ content, projects }: { content: RedLineContent; pr
         window.addEventListener("wheel", onWheel, { passive: false });
         window.addEventListener("touchstart", onTouchStart, { passive: true });
         window.addEventListener("touchmove", onTouchMove, { passive: false });
+        window.addEventListener("touchend", onTouchEnd, { passive: true });
+        window.addEventListener("touchcancel", onTouchEnd, { passive: true });
         window.addEventListener("keydown", onKey);
         window.addEventListener("pointerdown", onPointer, { passive: true });
-        window.addEventListener("scroll", onScrollGate, { passive: true });
       } else {
         window.removeEventListener("wheel", onWheel);
         window.removeEventListener("touchstart", onTouchStart);
         window.removeEventListener("touchmove", onTouchMove);
+        window.removeEventListener("touchend", onTouchEnd);
+        window.removeEventListener("touchcancel", onTouchEnd);
         window.removeEventListener("keydown", onKey);
         window.removeEventListener("pointerdown", onPointer);
-        window.removeEventListener("scroll", onScrollGate);
+        touching = false;
+        tg = null;
+        wg = null;
+        held = false;
       }
     };
     document.addEventListener("click", onNav, true);
@@ -621,19 +864,27 @@ export function RedLineWork({ content, projects }: { content: RedLineContent; pr
     const onFocus = (e: FocusEvent) => {
       const el = (e.target as HTMLElement | null)?.closest<HTMLElement>("[data-rl-item]");
       const j = el ? items.indexOf(el) : -1;
-      if (j < 0 || j === shown) return;
-      window.scrollTo({ top: Math.round(window.scrollY + track.getBoundingClientRect().top - pinTop + j * U), behavior: "smooth" });
+      if (j < 0) return;
+      if (Math.abs(j - 1 - q) > 1.5) land(j - 1);
+      else if (goal !== j - 1) {
+        goal = j - 1;
+        kick();
+      }
+      glide();
     };
     root.addEventListener("focusin", onFocus);
 
     const io = new IntersectionObserver(
       ([e]) => {
         inView = e.isIntersecting;
-
         if (inView) {
           // Arriving from far away (a jump to another section): start at the stop the page is at, without replaying the moves on the way.
-          if (Math.abs(goalFrom(goal) - q) > 1) jump();
+          lastY = yIn();
+          held = within(lastY);
+          goal = goalFrom(goal);
+          if (Math.abs(goal - q) > 1) jump();
           else kick();
+          settleSoon();
         }
         syncFilms();
       },
@@ -645,7 +896,7 @@ export function RedLineWork({ content, projects }: { content: RedLineContent; pr
     input.observe(root);
     const ro = new ResizeObserver(relayout);
     ro.observe(pin);
-    window.addEventListener("scroll", kick, { passive: true });
+    window.addEventListener("scroll", onScroll, { passive: true });
     document.fonts?.ready.then(relayout).catch(() => {});
 
     layout();
@@ -653,9 +904,11 @@ export function RedLineWork({ content, projects }: { content: RedLineContent; pr
     return () => {
       alive = false;
       cancelAnimationFrame(raf);
+      cancelAnimationFrame(glideRaf);
+      window.clearTimeout(settleT);
       io.disconnect();
       ro.disconnect();
-      window.removeEventListener("scroll", kick);
+      window.removeEventListener("scroll", onScroll);
       input.disconnect();
       gate(false);
       document.removeEventListener("click", onNav, true);
@@ -725,7 +978,7 @@ export function RedLineWork({ content, projects }: { content: RedLineContent; pr
                     <span className="rl-pic">
                       {p.image && (
                         // eslint-disable-next-line @next/next/no-img-element -- the frame takes the picture's own shape
-                        <img src={p.image.src} alt="" width={p.image.width} height={p.image.height} {...responsiveImg(p.image.src, "(max-width: 1023px) 92vw, 64vw", p.image.width)} loading="lazy" decoding="async" />
+                        <img src={p.image.src} alt="" width={p.image.width} height={p.image.height} {...responsiveImg(p.image.src, "(max-width: 1023px) 92vw, 78vw", p.image.width)} loading="lazy" decoding="async" />
                       )}
                       {p.video && <video data-src={p.video.src} muted loop playsInline preload="metadata" aria-hidden="true" tabIndex={-1} />}
                     </span>

@@ -68,7 +68,7 @@
 @media (prefers-reduced-motion: reduce) { .orb-root *, .orb-root *::before, .orb-root *::after { transition: none !important; animation: none !important; } }
 
 /* variant A: names along the lens circumference (SVG text, weight 400), selected one rises into a straight title */
-.orb-arc { font-family: inherit; letter-spacing: 0; } /* weight is set per frame: 400 on the ring → 700 when lifted */
+.orb-arc { font-family: inherit; letter-spacing: 0; text-transform: uppercase; } /* weight is set per frame: 400 on the ring → 700 when lifted */
 .orb-hit { position: absolute; padding: 0; border: 0; background: transparent; color: transparent; font-size: 1px; cursor: pointer; transform-origin: 50% 72%; }
 .orb-hit:focus-visible { outline: 2px solid #f3e8cc; outline-offset: 2px; }
 .orb-root[data-variant="A"] .orb-head { top: 6px; }
@@ -80,6 +80,9 @@
 .orb-stage[data-wide="1"] .orb-side { position: absolute; z-index: 3; }
 .orb-stage[data-wide="1"] .orb-headblk { left: 64px; top: 26px; }
 .orb-stage[data-wide="1"] .orb-descblk { right: 64px; bottom: 30px; }
+/* desktop side text (bottom right): a little larger than the base sizes; the block is bottom-anchored, so it grows upwards (14 Dec 2026) */
+.orb-stage[data-wide="1"] .orb-descblk .orb-body { font-size: 20px; line-height: 1.45; }
+.orb-stage[data-wide="1"] .orb-descblk .orb-cap, .orb-stage[data-wide="1"] .orb-descblk .orb-det, .orb-stage[data-wide="1"] .orb-descblk .orb-link { font-size: 13.5px; }
 .orb-stage[data-wide="1"] .orb-head { position: static; pointer-events: auto; }
 .orb-stage[data-wide="1"] .orb-h { font-size: 44px; line-height: 0.92; }
 .orb-stage[data-wide="1"] .orb-k { margin-bottom: 8px; }

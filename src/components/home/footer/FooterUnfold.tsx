@@ -158,6 +158,8 @@ export function FooterUnfold({ cover, content, solo = false, coverAnchor, formAn
   const fg = mix("#f3e8cc", "#0f0f0e", m);
 
   const social = elsewhereLinks(content.elsewhere.links);
+  // the Careers page link at the end of Explore (dashboard: Footer → Careers link; saved before it existed = "Careers", empty = hidden)
+  const careers = (content.careersLink ?? "Careers").trim();
   const bodies: ReactNode[] = [
     <>
       <Link href="/#top" className="fu-lg fc-lg" aria-label="RMZ — home"><LogoMark /></Link>
@@ -168,6 +170,7 @@ export function FooterUnfold({ cover, content, solo = false, coverAnchor, formAn
       <p className="fu-k fc-k">{content.explore.heading}</p>
       <nav className="fu-nav" aria-label={content.explore.heading}>
         {content.explore.links.map((l) => <a key={l.label} className="fu-lk fc-lk" href={l.href}>{l.label}</a>)}
+        {careers && <Link className="fu-lk fc-lk" href="/careers">{careers}</Link>}
       </nav>
     </>,
     <>

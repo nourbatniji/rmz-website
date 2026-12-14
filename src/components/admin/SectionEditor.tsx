@@ -143,7 +143,8 @@ export function SectionEditor({ sectionKey, initial, status, projects }: { secti
           setPreviewNote(null);
           setReloadKey((k) => k + 1);
         } else if (r.fieldErrors) {
-          setPreviewNote("Some fields need fixing, so the preview shows your last valid draft.");
+          setErrors(r.fieldErrors); // mark them: a list row with a problem opens and turns red
+          setPreviewNote("Some fields need fixing (marked in red), so the preview shows your last valid draft.");
         } else {
           setErrors({});
           setMessage({ tone: "error", text: r.error });
