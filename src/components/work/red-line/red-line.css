@@ -49,10 +49,9 @@
 .rl-live .rl-kick, .rl-live .rl-tmask, .rl-live .rl-below, .rl-live .rl-meta, .rl-live .rl-frame { position: absolute; left: 0; top: 0; }
 .rl-live .rl-tmask { overflow: hidden; }
 .rl-live .rl-tmask a:focus-visible { outline-offset: -2px; } /* the mask would cut the outline off */
-.rl-live .rl-tin { transform: translate3d(0, 110%, 0); will-change: transform; }
+.rl-live .rl-tin { transform: translate3d(0, 110%, 0); }
 .rl-live .rl-kick, .rl-live .rl-below, .rl-live .rl-meta { opacity: 0; }
 .rl-live .rl-frame { visibility: hidden; }
-.rl-live .rl-pic { will-change: transform; }
 .rl-live .rl-rule { display: none; }
 /* The square, the line and the aperture's two edges: 1px elements stretched by transform. */
 .rl-run, .rl-ea, .rl-eb { position: absolute; left: 0; top: 0; width: 1px; height: 1px; background: var(--color-red); transform-origin: 0 0; pointer-events: none; }

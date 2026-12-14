@@ -20,19 +20,20 @@ export function useFit(
     const el = wrap.current;
     const b = box.current;
     if (!el || !b || !enabled) return;
-    const fit = () => {
-      if (!el.clientWidth) return; // hidden at this breakpoint
-      const sc = Math.min(el.clientWidth / w, max, fitH ? Math.max(fitH.floor, window.innerHeight / fitH.h) : Infinity);
+    const fit = (width: number) => {
+      if (!width) return; // hidden at this breakpoint
+      const sc = Math.min(width / w, max, fitH ? Math.max(fitH.floor, window.innerHeight / fitH.h) : Infinity);
       el.style.setProperty("--sc", sc.toFixed(5));
-      b.style.setProperty("transform", `translateX(${((el.clientWidth - w * sc) / 2).toFixed(2)}px) scale(${sc.toFixed(5)})`);
+      b.style.setProperty("transform", `translateX(${((width - w * sc) / 2).toFixed(2)}px) scale(${sc.toFixed(5)})`);
     };
-    fit();
-    const ro = new ResizeObserver(fit);
+    const measure = () => fit(el.clientWidth);
+    measure();
+    const ro = new ResizeObserver(([entry]) => fit(Math.round(entry.contentRect.width)));
     ro.observe(el);
-    if (fitH) window.addEventListener("resize", fit);
+    if (fitH) window.addEventListener("resize", measure);
     return () => {
       ro.disconnect();
-      if (fitH) window.removeEventListener("resize", fit);
+      if (fitH) window.removeEventListener("resize", measure);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- fitH is a constant literal at the call site
   }, [wrap, box, w, max, enabled, fitH?.h, fitH?.floor]);

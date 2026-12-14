@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { getHomepageContent } from "@/lib/content/homepage";
 import { HeroThreeWorlds } from "@/components/home/hero/HeroThreeWorlds";
+import "@/components/home/home-sections.css";
 
 /** Lab route for the Three Worlds hero (not linked, not indexed): the SAME component as the homepage, with the review controls (Replay / stages) and ?ghost switched on. */
 export const metadata: Metadata = { title: "RMZ — HERO / THREE WORLDS (prototype)", robots: { index: false, follow: false } };

@@ -1,5 +1,4 @@
-import gsap from "gsap";
-import { LOGO_RESOLVED_AT } from "@/components/brand/logo-animation/logo-timeline";
+import { LOGO_RESOLVED_AT, type LogoTimeline } from "@/components/brand/logo-animation/logo-timeline";
 import {
   EXIT_FADE_MS,
   FAST_READY_MS,
@@ -51,13 +50,17 @@ export function markShown() {
   try { localStorage.setItem(LOADER_SEEN_KEY, String(Date.now())); } catch { /* ignore */ }
 }
 
-/** Every required font face (next/font declares only the two the design uses), or settle after a bounded wait. Failure counts as settled. */
+/** Faces that cover basic Latin ("U+0-FF" in Chrome, "U+0000-00FF" elsewhere). next/font also declares latin-ext, Cyrillic and Vietnamese faces of the same
+ *  families; the site's text is Latin, so those are only fetched by the browser if a page ever uses their characters, never on the loader's critical path. */
+const LATIN_RANGE = /(^|,)\s*U\+0{1,4}-0{0,2}FF\s*(,|$)/i;
+
+/** The Latin faces of the two families the design uses (Figtree, Playfair Display italic), plus the local fallbacks. Failure counts as settled. */
 async function fontsSettled(): Promise<void> {
   try {
     const fonts = document.fonts;
     if (!fonts) return;
-    await Promise.all(Array.from(fonts).map((f) => (f.status === "loaded" ? 0 : f.load().catch(() => 0))));
-    await fonts.ready;
+    const needed = Array.from(fonts).filter((f) => LATIN_RANGE.test(f.unicodeRange) || /U\+0{1,4}-10FFFF/i.test(f.unicodeRange));
+    await Promise.all(needed.map((f) => (f.status === "loaded" ? 0 : f.load().catch(() => 0))));
   } catch { /* never blocks */ }
 }
 
@@ -72,7 +75,7 @@ const MODIFIER_KEYS = new Set(["Shift", "Control", "Alt", "Meta", "CapsLock", "F
  * The animation is never restarted or sped up; the page scroll is locked (never reset) only while the cover is up; focus is never moved.
  */
 export class LoaderRun {
-  private tl: gsap.core.Timeline | null = null;
+  private tl: LogoTimeline | null = null;
   private revealed = false;
   private driven = false;
   private resolved = false;
@@ -127,7 +130,7 @@ export class LoaderRun {
   }
 
   /** The shared timeline arrives (paused, start pose set). Returns false when the svg must stay hidden for now. */
-  attach(tl: gsap.core.Timeline): void | false {
+  attach(tl: LogoTimeline): void | false {
     this.tl = tl;
     if (this.finished) return false;
     if (!this.revealed) return false;
@@ -146,16 +149,16 @@ export class LoaderRun {
     const tl = this.tl;
     if (!tl || !this.revealed || this.driven) return;
     this.driven = true;
-    if (this.svg) gsap.set(this.svg, { visibility: "visible" });
+    if (this.svg) this.svg.style.visibility = "visible";
     if (this.opts.reduced) {
-      tl.time(LOGO_RESOLVED_AT, true); // the static, correct logo: no motion at all
+      tl.time(LOGO_RESOLVED_AT); // the static, correct logo: no motion at all
       this.onResolved();
       return;
     }
     tl.call(() => {
       tl.pause(LOGO_RESOLVED_AT);
       this.onResolved();
-    }, [], LOGO_RESOLVED_AT);
+    }, LOGO_RESOLVED_AT);
     tl.play(0);
   }
 

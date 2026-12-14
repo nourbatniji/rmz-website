@@ -3,6 +3,7 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import type { CollabMagnet, CollabPartner } from "@/content/collab-types";
 import { WORDMARKS, Wordmark } from "@/components/home/collective/wordmarks";
+import { responsiveImg } from "@/lib/media/responsive";
 
 /** Shared by the two Collaborations layouts: the magnetic field (tablets, desktops) and the phone rows. */
 
@@ -49,6 +50,7 @@ export function Mark({ p, w, h, failed, onFail, onMeasure }: { p: CollabPartner;
       <img
         src={p.logo.src}
         alt={alt}
+        {...responsiveImg(p.logo.src, `${Math.max(48, Math.round(w))}px`, p.logo.width)}
         width={w}
         height={h}
         loading="lazy"

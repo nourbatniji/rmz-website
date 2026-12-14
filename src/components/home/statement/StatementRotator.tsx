@@ -1,6 +1,6 @@
 "use client";
 
-import "./statement.css";
+// styles: home-sections.css (bundled for the homepage; see that file)
 import { useEffect, useId, useRef, useState, type CSSProperties, type RefObject } from "react";
 import type { StatementContent } from "@/content/types";
 import { useMedia, useTabHidden } from "@/lib/use-media";
@@ -266,8 +266,8 @@ export function StatementRotator({ statement }: { statement: StatementContent })
     const root = rootRef.current;
     const m = measureRef.current;
     if (!root || !m) return;
-    const fit = () => {
-      const W = Math.min(root.clientWidth, 1440);
+    const fit = (width: number) => {
+      const W = Math.min(width, 1440);
       const gutter = W >= 768 ? 64 : 20;
       const avail = Math.max(240, W - gutter * 2);
       const wrap = W < 768;
@@ -280,10 +280,9 @@ export function StatementRotator({ statement }: { statement: StatementContent })
       setFs(Math.floor(size * 10) / 10);
       root.classList.toggle("stm-wrap", wrap);
     };
-    const ro = new ResizeObserver(fit);
+    const ro = new ResizeObserver(([entry]) => fit(Math.round(entry.borderBoxSize[0]?.inlineSize ?? entry.contentRect.width)));
     ro.observe(root);
-    fit();
-    document.fonts?.ready.then(fit);
+    document.fonts?.ready.then(() => fit(root.clientWidth));
     return () => ro.disconnect();
   }, [statement]);
 

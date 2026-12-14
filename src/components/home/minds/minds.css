@@ -26,24 +26,33 @@
   height: calc(var(--fin-img) + 224px);
   width: calc(var(--n) * (var(--shut) + var(--gap)) - var(--gap) + var(--open) - var(--shut));
   background: #0f0f0e; background-clip: content-box;
+  overflow: clip; /* the columns are all as wide as an open one (see .mind): what lies past the list's edge is neither shown nor scrollable */
 }
+/* Every column is laid out once at the OPEN width and never resized: its place moves with `transform` (composited) and its visible width with a
+   clip on the right (--w: open or closed), so opening a column changes no layout at all. The clip also bounds clicks and hover to the visible part. */
 .mind {
-  position: absolute; top: 0; height: 100%; left: calc(var(--pad) + var(--l)); width: var(--w); z-index: 4; cursor: pointer; overflow: hidden; background: #f3e8cc;
-  transition: left 0.7s cubic-bezier(0.2, 0.8, 0.2, 1), width 0.7s cubic-bezier(0.2, 0.8, 0.2, 1),
+  --cut: calc(var(--open) - var(--w));
+  position: absolute; top: 0; height: 100%; left: var(--pad); width: var(--open); transform: translateX(var(--l)); clip-path: inset(0 var(--cut) 0 0);
+  z-index: 4; cursor: pointer; overflow: hidden; background: #f3e8cc;
+  transition: transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1), clip-path 0.7s cubic-bezier(0.2, 0.8, 0.2, 1),
     opacity 0.45s cubic-bezier(0.25, 0.85, 0.3, 1) calc(var(--i, 0) * 35ms), translate 0.45s cubic-bezier(0.25, 0.85, 0.3, 1) calc(var(--i, 0) * 35ms);
 } /* no drop shadow: nothing dark bleeds onto the red */
+/* the column's visible box (closed or open, at once — not animated): measured by the track's scrolling, and it carries the keyboard focus ring */
+.mind-box { position: absolute; left: 0; top: 0; bottom: 0; width: var(--w); pointer-events: none; z-index: 3; }
 .mind-open { z-index: 5; }
-.mind:has(.mind-cover:focus-visible) { outline: 2px solid #ffca26; outline-offset: -2px; }
+.mind:has(.mind-cover:focus-visible) .mind-box { box-shadow: inset 0 0 0 2px #ffca26; }
 .mind-cover {
   position: absolute; inset: 0; display: block; width: 100%; height: 100%; padding: 0; border: 0;
   background: #d52518; color: #f3e8cc; text-align: left; cursor: pointer;
-  box-shadow: inset -10px 0 12px -10px rgba(15, 15, 14, 0.35); transition: opacity 0.35s ease;
+  transition: opacity 0.35s ease;
 }
+/* the soft inner shade along the column's right edge, on the closed width (the cover itself is open-width, see .mind) */
+.mind-cover::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: var(--shut); box-shadow: inset -10px 0 12px -10px rgba(15, 15, 14, 0.35); pointer-events: none; }
 .mind-open .mind-cover { opacity: 0; }
 /* the name reads down the fin: rotated about its top-left corner, centred on the fin (the rotated line box spans 0.9em to the left of `left`) */
-.mind-title { position: absolute; left: calc(50% + 0.45em); top: 18px; transform-origin: 0 0; transform: rotate(90deg); white-space: nowrap;
+.mind-title { position: absolute; left: calc(var(--shut) / 2 + 0.45em); top: 18px; transform-origin: 0 0; transform: rotate(90deg); white-space: nowrap;
   font-weight: 900; letter-spacing: -0.03em; text-transform: uppercase; line-height: 0.9; font-size: 17px; transition: color 0.25s ease; }
-.mind-num { position: absolute; left: 0; right: 0; bottom: 16px; text-align: center; font-size: 10px; opacity: 0.85; }
+.mind-num { position: absolute; left: 0; width: var(--shut); bottom: 16px; text-align: center; font-size: 10px; opacity: 0.85; }
 
 .mind-plate { position: absolute; left: 0; top: 0; width: var(--open); height: 100%; color: #0f0f0e; background: #f3e8cc;
   opacity: 0; visibility: hidden; pointer-events: none;
@@ -102,9 +111,9 @@
     padding: 0; height: 760px;
   }
   .minds-root[data-wide] .minds-list { --peek: 36px; }
-  .mind { transition: left 0.7s cubic-bezier(0.2, 0.8, 0.2, 1), width 0.7s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .mind { transition: transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1), clip-path 0.7s cubic-bezier(0.2, 0.8, 0.2, 1); }
   .mind-num { display: none; }
-  .mind-title { left: calc(50% + 1px); top: 24px; font-size: 20px; }
+  .mind-title { left: calc(var(--shut) / 2 + 1px); top: 24px; font-size: 20px; }
   .mind-img { height: 380px; }
   .mind-ph:has(.mind-ph-num) { align-items: flex-end; padding: 14px 16px; background: #d9cba5; }
   .mind-ph-num { display: none; }
@@ -122,11 +131,11 @@
 .minds-root[data-reveal="on"] .mind {
   --s: calc(var(--o, 0) * 0.04);
   --q: clamp(0, (var(--rp, 1) - var(--s)) / 0.72, 1);
-  clip-path: inset(0 0 calc((1 - var(--q)) * 100%) 0);
+  clip-path: inset(0 var(--cut) calc((1 - var(--q)) * 100%) 0);
 }
 /* Only KEYBOARD focus lifts the mask (a focused column must never be hidden). A mouse/touch click also focuses its button, so :focus-within would
    wrongly leave the clicked column fully visible while the others are still hidden — :focus-visible does not match for pointer clicks. */
-.minds-root[data-reveal="on"] .mind:has(.mind-cover:focus-visible) { clip-path: none; }
+.minds-root[data-reveal="on"] .mind:has(.mind-cover:focus-visible) { clip-path: inset(0 var(--cut) 0 0); }
 
 /* ── Phone / tablet entrance (data-entrance set by useEntrance, < 1024 px only; absent = final state): opacity + a 16 px lift, fin by fin 35 ms apart. ── */
 @media (max-width: 1023.98px) { .minds-root[data-entrance="pre"] .mind { opacity: 0; translate: 0 16px; } }

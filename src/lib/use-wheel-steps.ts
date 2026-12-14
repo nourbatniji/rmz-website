@@ -26,6 +26,8 @@ type Opts = {
   /** Opt-in: a wheel gesture that started while `over` was false (page approach, momentum tail) stays native until it ends (SIL of silence);
    *  the cards never start stepping on the tail of the scroll that brought the section into place. */
   settle?: boolean;
+  /** The section's element: the wheel listener (it can cancel scrolling) is attached only while it intersects the viewport. */
+  area: () => Element | null;
 };
 
 export function useWheelSteps(opts: Opts) {
@@ -75,8 +77,25 @@ export function useWheelSteps(opts: Opts) {
         o.step(g.sum > 0 ? 1 : -1);
       }
     };
-    window.addEventListener("wheel", onWheel, { passive: false });
-    return () => window.removeEventListener("wheel", onWheel);
+    // A non-passive wheel listener on the window makes every wheel scroll of the whole page wait for the main thread: listen only while the section intersects the viewport.
+    let on = false;
+    const listen = (v: boolean) => {
+      if (v === on) return;
+      on = v;
+      if (v) window.addEventListener("wheel", onWheel, { passive: false });
+      else {
+        window.removeEventListener("wheel", onWheel);
+        g = null;
+      }
+    };
+    const el = ref.current.area() ?? null;
+    const io = el ? new IntersectionObserver(([e]) => listen(e.isIntersecting && e.intersectionRatio > 0), { threshold: 0.000001 }) : null;
+    if (io && el) io.observe(el);
+
+    return () => {
+      io?.disconnect();
+      listen(false);
+    };
   }, [active]);
 }
 

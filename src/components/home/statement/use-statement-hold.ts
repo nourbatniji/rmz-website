@@ -233,17 +233,36 @@ export function useStatementHold(
         S.armed = false;
       }
     };
+    // The listeners that can cancel scrolling (wheel, touchmove) are attached only while the section is within a screen of the viewport:
+    // a non-passive listener on the window makes the browser wait for the main thread on every scroll of the whole page. Farther away the
+    // hold cannot engage, and the passive ones below keep the time of the visitor's last input as before.
+    let near = false;
+    const listen = (on: boolean) => {
+      if (on === near) return;
+      near = on;
+      if (on) {
+        window.addEventListener("wheel", onWheel, { passive: false });
+        window.addEventListener("touchmove", onTouchMove, { passive: false });
+      } else {
+        window.removeEventListener("wheel", onWheel);
+        window.removeEventListener("touchmove", onTouchMove);
+      }
+    };
+    const gate = new IntersectionObserver(([e]) => listen(e.isIntersecting || S.lock || S.auto), { rootMargin: "100% 0px" });
+    gate.observe(sec);
     window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("wheel", onWheel, { passive: false });
+    window.addEventListener("wheel", input, { passive: true });
     window.addEventListener("touchstart", onTouchStart, { passive: true });
-    window.addEventListener("touchmove", onTouchMove, { passive: false });
+    window.addEventListener("touchmove", input, { passive: true });
     window.addEventListener("keydown", onKey);
     window.addEventListener("resize", onResize);
     return () => {
+      gate.disconnect();
+      listen(false);
       window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("wheel", onWheel);
+      window.removeEventListener("wheel", input);
       window.removeEventListener("touchstart", onTouchStart);
-      window.removeEventListener("touchmove", onTouchMove);
+      window.removeEventListener("touchmove", input);
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("resize", onResize);
       cancelAnimationFrame(S.glideRaf);

@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import type { ContactContent } from "@/content/closing-types";
 import { devContactContent } from "@/content/dev/closing";
-import "./contact.css";
+// styles: home-sections.css (bundled for the homepage; see that file)
 
 /**
  * Contact form: a plain section on the dark background (the aperture circles were removed). It is the "cover" (curtain) of the closing sequence in

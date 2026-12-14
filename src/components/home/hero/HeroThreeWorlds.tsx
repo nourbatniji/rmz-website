@@ -1,11 +1,15 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { preconnect } from "react-dom";
 import type { HeroContent } from "@/content/types";
 import { loaderGate } from "@/components/brand/page-loader/loader-gate";
 import { pingPongProgress } from "./config";
+import { corsReady, frameUrl, pickPoster } from "./frame-store";
 import { PrismEngine } from "./prism-engine";
-import "./hero-worlds.css";
+import { PrismGL } from "./prism-gl";
+import { frameScrollY } from "@/lib/scroll-y";
+// styles: home-sections.css (bundled for the homepage; see that file)
 
 /**
  * HeroThreeWorlds — the homepage hero ("Three Worlds"): a full-bleed, ribbed 3-sided prism of three banners with the headline INSIDE the picture,
@@ -37,6 +41,9 @@ const AUTO_MS = 5000;
 const READY_WAIT_MS = 900; // first image not painted by then → show the normal hero instead (no waiting)
 const OPEN_DONE_MS = 2850;
 const OPEN_HOLD_MS = 850; // the prism starts turning when the world begins to appear (after beats 01–02) // everything finished → hand over to the normal behaviour (countdown starts)
+// the opening's prism turn is the normal one (same duration and stagger); the WebGL renderer reads these
+const OPEN_ROTATE_MS = ROTATE_MS;
+const OPEN_STAGGER = STAGGER;
 /** Preview-only review stages: the REAL animations are paused at these times (06 = finished). */
 const STAGES = [
   { id: 1, label: "Word", t: 60 },
@@ -48,7 +55,7 @@ const STAGES = [
 ] as const;
 const OPEN_KEY = "rmz-home-hero-opening-v1"; // once per tab session; the lab route passes its own key
 type Phase = "pending" | "measure" | "armed" | "running" | "done"; // pending: server render / before the decision · measure: reading the headline's final bounds · armed: start pose, waiting for the first image · running · done
-type Pose = { fx: number; fy: number; fs: number; ox: number; oy: number; gw: number; gh: number; gx: number; gy: number; gd: number };
+type Pose = { fx: number; fy: number; fs: number; ox: number; oy: number; gw: number; gh: number; gx: number; gy: number; gd: number; gsrc: string };
 type View = number | null;
 
 /** Fallback copy when the content has no phrase/tagline/CTA for a banner (older saved content). Normally these come from HeroContent. */
@@ -60,6 +67,26 @@ const PHRASES: Record<string, { lead: string; emphasis: string }> = {
 const DESCRIPTION = "Strategy, identity, campaigns & digital experiences.";
 const CTA_LABEL = "Explore our work";
 const CTA_HREF = "#work";
+
+/** The origin of an absolute URL (null for this site's own paths). */
+function originOf(src: string): string | null {
+  if (!/^https?:\/\//.test(src)) return null;
+  try {
+    return new URL(src).origin;
+  } catch {
+    return null;
+  }
+}
+
+/** Hosts that answer image requests with CORS (this site, the Vercel Blob stores). Works on the server too (no window). */
+function isCorsHost(src: string): boolean {
+  if (src.startsWith("/") && !src.startsWith("//")) return true;
+  try {
+    return new URL(src).hostname.endsWith(".public.blob.vercel-storage.com");
+  } catch {
+    return false;
+  }
+}
 
 function useMedia(query: string, server: boolean) {
   return useSyncExternalStore(
@@ -126,13 +153,20 @@ export function HeroThreeWorlds({ hero, preview = false, ghostBanner = 0, sessio
   const sectionRef = useRef<HTMLElement>(null);
   const wallRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLCanvasElement[][]>([]);
+  const glCanvasRef = useRef<HTMLCanvasElement>(null);
+  const posterRef = useRef<HTMLImageElement>(null);
   const engineRef = useRef<PrismEngine | null>(null);
+  const lastTurn = useRef<{ to: number; instant: boolean } | null>(null);
+  // Renderer: "gl" = one WebGL canvas for the whole wall (the default; the server HTML has just that one canvas). "2d" = the fallback where WebGL is not
+  // available (or its context is lost): one canvas per rib face, rotated with CSS 3D transforms, created only then.
+  const [renderer, setRenderer] = useState<"gl" | "2d">("gl");
   const swipe = useRef<{ x: number; moved: boolean } | null>(null);
   const settle = useRef(0);
   const lastFace = useRef(0);
   /** Finish the opening NOW (every running transition/animation jumps to its end state). Never touches scroll. */
   const finishOpening = () => {
     if (phaseRef.current === "done") return;
+    engineRef.current?.finishTurn();
     try {
       sectionRef.current?.getAnimations({ subtree: true }).forEach((a) => {
         try { a.finish(); } catch { /* ignore */ }
@@ -234,7 +268,10 @@ export function HeroThreeWorlds({ hero, preview = false, ghostBanner = 0, sessio
       const spare = gw - tr.width;
       g = { gw, gh, gx: -spare * 0.2, gy: (tr.height - gh) * 0.5, gd: -spare * 0.6 };
     }
-    setPose({ fs, fx, fy, ox: tr.left - wb.left, oy: tr.top - wb.top, ...g });
+    // the word is filled with the poster file the page already has (the <img> below picked it from its sizes), so the opening downloads nothing extra
+    const gb = banners[Math.min(ghostBanner, banners.length - 1)];
+    const gsrc = (ghostBanner === 0 && posterRef.current?.currentSrc) || (gb ? pickPoster(gb, Math.round(sb.width * (window.devicePixelRatio || 1))) : "");
+    setPose({ fs, fx, fy, ox: tr.left - wb.left, oy: tr.top - wb.top, ...g, gsrc });
     setPhase("armed");
   }, [phase, banners, ghostBanner]);
   /* eslint-enable react-hooks/set-state-in-effect */
@@ -267,7 +304,10 @@ export function HeroThreeWorlds({ hero, preview = false, ghostBanner = 0, sessio
     if (heldRef.current !== null) {
       // preview-only review pose: pause the REAL animations at the chosen time (no auto-completion while held)
       const t = heldRef.current;
-      const id = requestAnimationFrame(() => sectionRef.current?.getAnimations({ subtree: true }).forEach((a) => { a.pause(); a.currentTime = t; }));
+      const id = requestAnimationFrame(() => {
+        sectionRef.current?.getAnimations({ subtree: true }).forEach((a) => { a.pause(); a.currentTime = t; });
+        engineRef.current?.holdTurn(t);
+      });
       return () => cancelAnimationFrame(id);
     }
     const t = window.setTimeout(() => { if (phaseRef.current === "running") setPhase("done"); }, OPEN_DONE_MS);
@@ -307,6 +347,7 @@ export function HeroThreeWorlds({ hero, preview = false, ghostBanner = 0, sessio
   };
   const replay = () => {
     heldRef.current = null;
+    engineRef.current?.holdTurn(null);
     setView(null);
     restart();
   };
@@ -315,37 +356,80 @@ export function HeroThreeWorlds({ hero, preview = false, ghostBanner = 0, sessio
     const t = STAGES.find((x) => x.id === id)?.t ?? null;
     if (t === null) {
       heldRef.current = null;
+      engineRef.current?.holdTurn(null);
       finishOpening();
       return;
     }
     heldRef.current = t;
-    if (phaseRef.current === "running") sectionRef.current?.getAnimations({ subtree: true }).forEach((a) => { a.pause(); a.currentTime = t; });
+    if (phaseRef.current === "running") {
+      sectionRef.current?.getAnimations({ subtree: true }).forEach((a) => { a.pause(); a.currentTime = t; });
+      engineRef.current?.holdTurn(t);
+    }
     else if (phaseRef.current === "done" || phaseRef.current === "pending") restart();
   };
 
   useEffect(() => {
-    const engine = new PrismEngine(banners, () => setReady(true), { deferSequences: loaderGate.isHolding() });
-    engineRef.current = engine;
     const wall = wallRef.current!;
-    const ro = new ResizeObserver(() => engine.resize(wall.clientWidth, wall.clientHeight, window.devicePixelRatio || 1));
-    ro.observe(wall);
-    engine.resize(wall.clientWidth, wall.clientHeight, window.devicePixelRatio || 1);
-    const progress = () => engine.setProgress(pingPongProgress(window.scrollY)); // the normal scroll mapping — the opening never touches it
-    window.addEventListener("scroll", progress, { passive: true });
-    const io = new IntersectionObserver(([e]) => {
-      progress();
-      engine.setVisible(e.isIntersecting);
+    const dpr = window.devicePixelRatio || 1;
+    // WebGL first; the 2D renderer only where it is not available. The GL renderer asks the engine what each face shows on every frame it draws.
+    // WebGL can only read pictures served with CORS: if a banner's files live somewhere else, the 2D renderer draws them instead
+    const corsOk = banners.every((b) => corsReady(b.poster?.src ?? "") && (!b.sequence || corsReady(frameUrl(b.sequence, 0))));
+    const canvas = renderer === "gl" && corsOk ? glCanvasRef.current : null;
+    const gl = canvas ? PrismGL.create(canvas, () => engineRef.current?.faceSources() ?? []) : null;
+    if (renderer === "gl" && !gl) {
+      setRenderer("2d"); // capability detection, once
+      return;
+    }
+    const engine = new PrismEngine(banners, () => setReady(true), {
+      deferSequences: loaderGate.isHolding(),
+      frameWidth: Math.round(wall.clientWidth * Math.min(dpr, 1.5)), // the smallest saved frame size that covers the wall
+      firstPoster: () => posterRef.current?.currentSrc || "", // the poster the page already loaded (same srcset choice), never a second copy
     });
-    io.observe(sectionRef.current!);
+    engineRef.current = engine;
+    if (gl) {
+      engine.setGL(gl);
+      gl.onContextLost(() => setRenderer("2d"));
+    }
+    const section = sectionRef.current!;
+    let intersecting = false;
+    let bottom = 0;
+    // Scroll can precede the observer by a frame. A jump past the hero must not start another batch.
+    const progress = () => {
+      const y = frameScrollY();
+      const visible = intersecting && !document.hidden && y < bottom;
+      if (!visible) engine.setVisible(false);
+      engine.setProgress(pingPongProgress(y));
+      if (visible) engine.setVisible(true);
+    };
+    const ro = new ResizeObserver(() => {
+      bottom = section.getBoundingClientRect().bottom + window.scrollY;
+      engine.resize(wall.clientWidth, wall.clientHeight, window.devicePixelRatio || 1);
+      progress();
+    });
+    ro.observe(wall);
+    ro.observe(section);
+    engine.resize(wall.clientWidth, wall.clientHeight, dpr);
+    const io = new IntersectionObserver(([e]) => {
+      intersecting = e.isIntersecting;
+      if (intersecting) window.addEventListener("scroll", progress, { passive: true });
+      else window.removeEventListener("scroll", progress);
+      bottom = e.boundingClientRect.bottom + window.scrollY;
+      progress();
+    });
+    document.addEventListener("visibilitychange", progress);
+    io.observe(section);
     progress();
+    lastTurn.current = null; // a new engine (renderer change) takes the current rotation at once
     return () => {
       window.removeEventListener("scroll", progress);
       ro.disconnect();
       io.disconnect();
+      document.removeEventListener("visibilitychange", progress);
       engine.dispose();
+      gl?.dispose();
       engineRef.current = null;
     };
-  }, [banners]);
+  }, [banners, renderer]);
 
   // First-view readiness for the loader (no-ops when no loader is up): the renderer has painted, and the first hero image is decoded. Failure counts as settled — a missing
   // image shows the existing poster/placeholder and must never keep the loader up. Only then do the remaining frames (non-essential) start loading, in their usual order.
@@ -353,28 +437,27 @@ export function HeroThreeWorlds({ hero, preview = false, ghostBanner = 0, sessio
     if (ready) loaderGate.signal("renderer");
   }, [ready]);
   useEffect(() => {
-    const src = banners[0]?.poster?.src;
     let live = true;
     const settle = () => {
       if (!live) return;
       loaderGate.signal("image");
       engineRef.current?.startSequences();
     };
-    if (!src) {
+    const im = posterRef.current; // the poster <img> of the server HTML: decoding it costs no second download
+    if (!im) {
       settle();
       return () => { live = false; };
     }
-    const im = new Image();
-    im.decoding = "async";
-    im.src = src;
-    (im.decode ? im.decode() : new Promise<void>((res, rej) => { im.onload = () => res(); im.onerror = rej; })).then(settle, settle);
+    (im.decode ? im.decode() : new Promise<void>((res, rej) => { if (im.complete) res(); else { im.onload = () => res(); im.onerror = rej; } })).then(settle, settle);
     return () => { live = false; };
-  }, [banners]);
+  }, [banners, renderer]);
 
   useEffect(() => {
-    const grid = gridRef.current.map((row) => row.slice(0, ribCount));
-    engineRef.current?.setCanvases(grid);
-  }, [ribCount]);
+    if (renderer === "2d") {
+      const grid = gridRef.current.map((row) => row.slice(0, ribCount));
+      engineRef.current?.setCanvases(grid);
+    } else engineRef.current?.setRibs(ribCount);
+  }, [ribCount, renderer]);
   // While the opening is armed the prism is held one face "before" the first banner (turns − 1): the face in front is left empty (the wall shows only the near-black hero)
   // and the first banner's faces are turned away. The opening's single prism transition (turns − 1 → turns) then turns the UPRIGHT first banner into view: the turning
   // faces ARE the reveal. Text/selectors keep using `face` (the first banner) throughout.
@@ -382,10 +465,20 @@ export function HeroThreeWorlds({ hero, preview = false, ghostBanner = 0, sessio
   const prismFace = (((turns + shift) % FACES) + FACES) % FACES;
   useEffect(() => {
     engineRef.current?.setBlankFace(phase === "armed" || phase === "running" ? 2 : null);
-  }, [phase]);
-  useEffect(() => {
+    // A WebGL fallback creates a new engine even when the opening phase hasn't changed.
     engineRef.current?.setActive(prismFace);
-  }, [prismFace]);
+  }, [phase, prismFace, renderer, banners]);
+  // WebGL renderer: the rib rotation that the 2D renderer gets from CSS transitions (same durations, stagger, delay and easing).
+  useEffect(() => {
+    const e = engineRef.current;
+    if (!e || renderer !== "gl") return;
+    const to = turns + shift;
+    const instant = reduced || phase === "armed" || lastTurn.current === null;
+    if (lastTurn.current && lastTurn.current.to === to && !instant) return; // same target: a running turn is never restarted (as with a CSS transition)
+    lastTurn.current = { to, instant };
+    const opening = phase === "running";
+    e.turnTo(to, { instant, delay: opening ? OPEN_HOLD_MS : 0, duration: opening ? OPEN_ROTATE_MS : ROTATE_MS, stagger: opening ? OPEN_STAGGER : STAGGER });
+  }, [turns, shift, phase, reduced, renderer]);
 
   useEffect(() => {
     if (paused || tabHidden || holding || loaderGate.isHolding() || phase !== "done") return; // the countdown starts once the opening has completed (and the loader cover has left)
@@ -436,6 +529,13 @@ export function HeroThreeWorlds({ hero, preview = false, ghostBanner = 0, sessio
   const radius = `calc(${rib} * ${RADIUS_PER_RIB})`;
   const current = banners[face];
   const poster = banners[0].poster;
+  const posterSizes = (banners[0].posterSizes ?? []).filter((v) => !v.from || v.from === poster?.src); // copies of a replaced poster are ignored
+  const posterSet = poster && posterSizes.length ? [...posterSizes.map((v) => `${v.src} ${v.width}w`), ...(poster.width ? [`${poster.src} ${poster.width}w`] : [])].join(", ") : undefined;
+  // the same request mode everywhere (preload, <img>, renderer): CORS where the host allows it, so the WebGL renderer can use the very same download
+  const posterCors = poster && isCorsHost(poster.src) ? "anonymous" : undefined;
+  // The hero's pictures live on the Vercel Blob store: open that connection while the HTML is still arriving (emitted into <head> by React).
+  const mediaOrigin = originOf(poster?.src ?? (banners[0].sequence && "frames" in banners[0].sequence ? banners[0].sequence.frames[0] : ""));
+  if (mediaOrigin) preconnect(mediaOrigin, { crossOrigin: "anonymous" });
   const phraseOf = (b: HeroContent["banners"][number]) =>
     b.phraseLead && b.phraseEmphasis ? { lead: b.phraseLead, emphasis: b.phraseEmphasis } : (PHRASES[b.id] ?? hero.headline);
 
@@ -446,25 +546,38 @@ export function HeroThreeWorlds({ hero, preview = false, ghostBanner = 0, sessio
       onKeyDown={onKeyDown}
       data-boot={boot ? "1" : "0"}
       data-open={phase}
-      style={pose ? ({ "--fx": `${pose.fx}px`, "--fy": `${pose.fy}px`, "--fs": pose.fs, "--ox": `${pose.ox}px`, "--oy": `${pose.oy}px`, "--gsize": `${pose.gw}px ${pose.gh}px`, "--gx": `${pose.gx}px`, "--gy": `${pose.gy}px`, "--gdrift": `${pose.gd}px`, "--gimg": `url("${banners[Math.min(ghostBanner, banners.length - 1)]?.poster?.src ?? ""}")` } as React.CSSProperties) : undefined}
+      style={pose ? ({ "--fx": `${pose.fx}px`, "--fy": `${pose.fy}px`, "--fs": pose.fs, "--ox": `${pose.ox}px`, "--oy": `${pose.oy}px`, "--gsize": `${pose.gw}px ${pose.gh}px`, "--gx": `${pose.gx}px`, "--gy": `${pose.gy}px`, "--gdrift": `${pose.gd}px`, "--gimg": `url("${pose.gsrc}")` } as React.CSSProperties) : undefined}
       data-intro={intro ? "1" : "0"}
       className="hw-root relative flex h-svh min-h-[560px] flex-col overflow-hidden bg-ink"
     >
-      {poster && <link rel="preload" as="image" href={poster.src} fetchPriority="high" />}
+      {poster && <link rel="preload" as="image" href={poster.src} imageSrcSet={posterSet} imageSizes={posterSet ? "100vw" : undefined} fetchPriority="high" crossOrigin={posterCors} />}
 
       <div ref={wallRef} className="relative min-h-0 flex-1 [container-type:inline-size]">
         {/* the picture (poster + prism): masked only while the opening reveals it; unmasked, untouched otherwise */}
         <div className="hw-image absolute inset-0">
-        <div
-          aria-hidden="true"
-          data-hw-poster=""
-          className="absolute inset-0 bg-cover bg-center transition-opacity duration-500"
-          style={{
-            opacity: phase === "armed" || phase === "running" ? 0 : ready ? 0 : 1, // the poster (frame 1) covers the wait; during the opening the prism itself is the reveal
-            backgroundColor: "#1a1a18",
-            backgroundImage: poster ? `url(${poster.src})` : undefined,
-          }}
-        />
+        {/* the poster (frame 1) covers the wait; during the opening the prism itself is the reveal. An <img> with the same srcset as the preload, so exactly one
+            file is downloaded for it, and the renderer reuses that file (currentSrc). */}
+        {poster ? (
+          // eslint-disable-next-line @next/next/no-img-element -- full-bleed hero poster, sized by CSS; the preload above uses the same srcset
+          <img
+            ref={posterRef}
+            aria-hidden="true"
+            alt=""
+            data-hw-poster=""
+            src={poster.src}
+            srcSet={posterSet}
+            sizes={posterSet ? "100vw" : undefined}
+            width={poster.width}
+            height={poster.height}
+            crossOrigin={posterCors}
+            fetchPriority="high"
+            decoding="async"
+            className="absolute inset-0 h-full w-full object-cover object-center transition-opacity duration-500"
+            style={{ opacity: phase === "armed" || phase === "running" ? 0 : ready ? 0 : 1, backgroundColor: "#1a1a18" }}
+          />
+        ) : (
+          <div aria-hidden="true" data-hw-poster="" className="absolute inset-0 transition-opacity duration-500" style={{ opacity: ready ? 0 : 1, backgroundColor: "#1a1a18" }} />
+        )}
 
         <button
           type="button"
@@ -485,6 +598,10 @@ export function HeroThreeWorlds({ hero, preview = false, ghostBanner = 0, sessio
             }
           }}
         >
+          {renderer === "gl" ? (
+            // the whole rib wall: one WebGL canvas (prism-gl.ts) — the rotation is animated there with the same timing the CSS transitions below use
+            <canvas ref={glCanvasRef} aria-hidden="true" className="absolute inset-0 block h-full w-full" />
+          ) : (
           <div className="absolute inset-0 [transform-style:preserve-3d]" style={{ transform: `translateZ(calc(${radius} * -1))` }}>
             {Array.from({ length: ribCount }, (_, i) => (
               <div
@@ -496,7 +613,9 @@ export function HeroThreeWorlds({ hero, preview = false, ghostBanner = 0, sessio
                   transform: `rotateY(${-120 * (turns + shift)}deg)`,
                   transition: reduced || phase === "armed"
                     ? "none"
-                    : `transform ${ROTATE_MS}ms cubic-bezier(.65,0,.35,1) ${(phase === "running" ? OPEN_HOLD_MS : 0) + Math.round((i / (ribCount - 1)) * STAGGER * ROTATE_MS)}ms`,
+                    : phase === "running"
+                      ? `transform ${OPEN_ROTATE_MS}ms cubic-bezier(.65,0,.35,1) ${OPEN_HOLD_MS + Math.round((i / (ribCount - 1)) * OPEN_STAGGER * OPEN_ROTATE_MS)}ms`
+                      : `transform ${ROTATE_MS}ms cubic-bezier(.65,0,.35,1) ${Math.round((i / (ribCount - 1)) * STAGGER * ROTATE_MS)}ms`,
                 }}
               >
                 {banners.map((b, bi) => (
@@ -514,6 +633,7 @@ export function HeroThreeWorlds({ hero, preview = false, ghostBanner = 0, sessio
               </div>
             ))}
           </div>
+          )}
         </button>
         </div>
 

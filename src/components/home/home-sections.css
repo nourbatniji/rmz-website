@@ -1,0 +1,21 @@
+/*
+ * The homepage's own section styles in ONE stylesheet (one render-blocking request instead of eight). Only the homepage (and the hero lab page) import this file;
+ * the section components themselves no longer import their CSS, so nothing is shipped twice. Each section's classes have their own prefix (.ab-, .cor-, .stm-,
+ * .minds-, .ct-, .hw-, .cm-, .cr-, .rl-), so the order below does not change any rule.
+ */
+@import "./hero/hero-worlds.css";
+@import "./corridor/corridor.css";
+@import "./statement/statement.css";
+@import "./about/about.css";
+@import "./minds/minds.css";
+@import "./contact/contact.css";
+@import "./collaborations/collaborations.css";
+@import "../work/red-line/red-line.css";
+
+/* With scripting disabled the streamed React shell cannot reveal its completed segments.
+   Keep these exceptions limited to the public homepage and its header. */
+@media (scripting: none) {
+  @layer base {
+    body:has(main#top .hw-root) > div[hidden]:has(> header.sh, > main#top) { display: contents !important; }
+  }
+}

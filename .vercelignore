@@ -1,0 +1,12 @@
+# Never upload local secrets or scratch files with `vercel deploy`
+.env
+.env.*
+!.env.example
+.vercel
+_to_delete
+build.log
+neon-init.sql
+assets-src
+node_modules
+.next
+*.tsbuildinfo

@@ -1,5 +1,6 @@
 import type { HeroBanner } from "@/content/types";
-import { FrameStore, SharedSlots } from "./frame-store";
+import { FrameStore, corsReady, pickPoster } from "./frame-store";
+import type { FaceSource, PrismGL } from "./prism-gl";
 
 const SETTLE_MS = 1800; // longer than the prism transition: the outgoing face stays rendered until then
 
@@ -12,10 +13,25 @@ const SETTLE_MS = 1800; // longer than the prism transition: the outgoing face s
  *    across its rib canvases, so every rib of a face always shows the same frame, correctly aligned.
  *  - Only the active face (plus the outgoing one during a prism transition) is redrawn;
  *    nothing is drawn while the hero is offscreen. On return the current frame is drawn immediately.
+ *
+ * Two renderers share this frame logic: the WebGL renderer (./prism-gl: one canvas, the rib rotation animated there) and, only where WebGL is not available,
+ * the 2D renderer below (one canvas per rib face, rotated by CSS 3D transforms).
  */
 export class PrismEngine {
-  private off = document.createElement("canvas");
-  private offCtx = this.off.getContext("2d")!;
+  // 2D renderer only: the offscreen canvas each face is composed in before it is sliced across the rib canvases (created on first use, never in WebGL mode)
+  private offEl: HTMLCanvasElement | null = null;
+  private offCtxEl: CanvasRenderingContext2D | null = null;
+  private get off(): HTMLCanvasElement {
+    if (!this.offEl) {
+      this.offEl = document.createElement("canvas");
+      this.offEl.width = Math.max(1, Math.round(this.w * this.dpr));
+      this.offEl.height = Math.max(1, Math.round(this.h * this.dpr));
+    }
+    return this.offEl;
+  }
+  private get offCtx(): CanvasRenderingContext2D {
+    return (this.offCtxEl ??= this.off.getContext("2d")!);
+  }
   private grid: HTMLCanvasElement[][] = [];
   private stores: (FrameStore | null)[];
   private posters: (HTMLImageElement | null)[];
@@ -39,21 +55,25 @@ export class PrismEngine {
   private sequencesStarted = false;
   private posterFailed = new Set<number>();
   private posterDone: Promise<void>[] = [];
+  private gl: PrismGL | null = null;
+  private placeholders = new Map<number, HTMLCanvasElement>();
+  private viewportKnown = false;
+  private posterReady = false;
+  private readonly frameWidth: number;
+  private readonly firstPoster: (() => string) | null;
 
-  /**
-   * `deferSequences` (homepage loader only): the poster of each banner loads at once, but the frame sequences — the remaining, non-essential images — only start
-   * when `startSequences()` is called (once the first hero image is decoded). Their order, concurrency and priorities are unchanged. Without it (lab route,
-   * repeat visits) everything starts immediately, exactly as before.
-   */
+  /** The homepage defers sequence setup until the first hero image is decoded. */
   constructor(
     private banners: HeroBanner[],
     private onFirstPaint: () => void,
-    opts: { deferSequences?: boolean } = {},
+    opts: { deferSequences?: boolean; frameWidth?: number; firstPoster?: () => string } = {},
   ) {
+    this.frameWidth = opts.frameWidth ?? 0;
+    this.firstPoster = opts.firstPoster ?? null;
     this.font = getComputedStyle(document.body).fontFamily || "sans-serif";
     this.frames = banners.map(() => 0);
     this.shown = banners.map(() => null);
-    // The poster of the banner on the wall loads at once; the others when they are warmed or selected (see createStores / setActive).
+    // The poster of the banner on the wall loads at once; the others at idle or when selected (see createStores / setActive).
     this.posters = banners.map(() => null);
     this.loadPoster(this.active);
     this.stores = banners.map(() => null);
@@ -70,28 +90,27 @@ export class PrismEngine {
     }
   }
 
-  /** Starts fetching a banner's poster (idempotent); resolves when it has loaded or failed. Always the original file. */
+  /** Starts fetching a banner's poster (idempotent); resolves when it has loaded and been decoded, or failed. The smallest saved size that covers the wall. */
   private loadPoster(bi: number): Promise<void> {
     const b = this.banners[bi];
     if (!b?.poster) return Promise.resolve();
     const known = this.posterDone[bi];
     if (known) return known;
+    // banner 1's poster is already in the page (the hero's <img>, chosen from the same sizes): reuse exactly that file
+    const src = (bi === 0 && this.firstPoster?.()) || pickPoster(b, this.frameWidth);
     const im = new Image();
     im.decoding = "async";
+    if (corsReady(src)) im.crossOrigin = "anonymous"; // WebGL may only read pictures fetched with CORS (same request mode as the page's own poster)
     const done = new Promise<void>((resolve) => {
-      im.onload = () => { this.mark(bi); resolve(); };
+      // decoded off the main thread before it is drawn: drawing an undecoded picture stalls the frame while the browser decodes it synchronously
+      const ok = () => { this.mark(bi); resolve(); };
+      im.onload = () => (im.decode ? im.decode().then(ok, ok) : ok());
       im.onerror = () => { this.posterFailed.add(bi); this.mark(bi); resolve(); };
     });
-    im.src = b.poster.src;
+    im.src = src;
     this.posters[bi] = im;
     this.posterDone[bi] = done;
     return done;
-  }
-
-  /** Bring a banner that is not on the wall yet into the picture: its poster, then its staged frames. */
-  private warm(bi: number) {
-    this.loadPoster(bi);
-    this.stores[bi]?.start();
   }
 
   /** Start loading the frame sequences (staged: frame 0, keyframes, nearest first — see FrameStore). Idempotent. */
@@ -102,32 +121,59 @@ export class PrismEngine {
     this.markStage();
   }
 
+  /** The banner whose pictures matter now: the one on the wall — except during the opening, when the face on the wall is the empty one and the banner about to
+   *  turn in is the next face (the hidden banners must not be fetched just because the opening holds the prism one face early). */
+  private lead(): number {
+    return this.active === this.blank ? (this.active + 1) % this.banners.length : this.active;
+  }
+
   private createStores() {
     this.sequencesStarted = true;
-    // The posters of the other banners are small (one file each): fetch them with the first sequence so a banner chosen early shows its picture at once. Only the
-    // frame sequences are staged (below).
-    const posters = Promise.all(this.banners.map((_, bi) => this.loadPoster(bi)));
-    // Only the banner on the wall loads at once. The others are warmed one after another when the previous one has nothing left to fetch (and a banner that is
-    // selected before its turn starts immediately, see setActive), so the first view is not competing with frames nobody can see yet.
-    // the banners that are not on the wall share ONE download slot between them, so the background never adds up to several requests per banner
-    const slots = new SharedSlots(1);
-    this.stores = this.banners.map((b, bi) => (b.sequence ? new FrameStore(b.sequence, () => this.mark(bi), { defer: true, slots }) : null));
-    const order = this.banners.map((_, i) => i).sort((a, c) => ((a - this.active + this.banners.length) % this.banners.length) - ((c - this.active + this.banners.length) % this.banners.length));
-    // warm in rotation order: when one banner has nothing left to fetch, the next one begins (a banner without a sequence only gets its poster)
-    const nextOf = (k: number): void => {
-      const bi = order[k];
-      if (bi === undefined) return;
-      this.loadPoster(bi);
-      const st = this.stores[bi];
-      if (st) { st.onIdle = () => { st.onIdle = null; nextOf(k + 1); }; st.start(); } else nextOf(k + 1);
+    const lead = this.lead();
+    // Keep a single still ready for each turn, even on slow connections. Never warm a hidden sequence.
+    const posters = this.loadPoster(lead);
+    const loadStills = () => {
+      if (!this.disposed) this.banners.forEach((_, bi) => this.loadPoster(bi));
     };
-    this.stores.forEach((st, bi) => st?.setPrimary(bi === this.active));
-    if (!this.visible) this.stores.forEach((st) => st?.hold(true)); // created while the hero is offscreen (e.g. direct entry at #services)
-    const first = this.stores[order[0]];
-    if (first) first.onIdle = () => { first.onIdle = null; nextOf(1); };
-    else nextOf(1);
-    // posters first (small), then the frames of the banner on the wall; a stalled poster only holds them back for a moment
-    void Promise.race([posters, new Promise<void>((r) => window.setTimeout(r, 2500))]).then(() => { if (!this.disposed) this.stores[this.active]?.start(); });
+    if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(loadStills, { timeout: 4000 });
+    else window.setTimeout(loadStills, 1500);
+    this.stores = this.banners.map((b, bi) => b.sequence
+      ? new FrameStore(b.sequence, () => this.mark(bi), { width: this.frameWidth })
+      : null);
+    void Promise.race([posters, new Promise<void>((r) => window.setTimeout(r, 2500))]).then(() => {
+      if (this.disposed) return;
+      this.posterReady = true;
+      this.syncLoading();
+    });
+  }
+
+  private syncLoading() {
+    const lead = this.viewportKnown && this.visible && this.posterReady ? this.lead() : -1;
+    this.stores.forEach((store, bi) => store?.setEnabled(bi === lead, this.frameFor(bi)));
+  }
+
+  /** WebGL mode: one canvas for the whole wall (instead of setCanvases). */
+  setGL(gl: PrismGL | null) {
+    this.gl = gl;
+    gl?.resize(this.w, this.h, this.dpr);
+    this.markStage();
+  }
+
+  /** The rib rotation (WebGL mode only; the 2D renderer is rotated by CSS). */
+  turnTo(turns: number, o: { instant?: boolean; delay?: number; duration: number; stagger: number }) {
+    this.gl?.turnTo(turns, o);
+  }
+
+  finishTurn() {
+    this.gl?.finish();
+  }
+
+  holdTurn(ms: number | null) {
+    this.gl?.hold(ms);
+  }
+
+  setRibs(n: number) {
+    this.gl?.setRibs(n);
   }
 
   setCanvases(grid: HTMLCanvasElement[][]) {
@@ -141,8 +187,11 @@ export class PrismEngine {
     this.w = w;
     this.h = h;
     this.dpr = Math.min(dpr, 1.5);
-    this.off.width = Math.max(1, Math.round(w * this.dpr));
-    this.off.height = Math.max(1, Math.round(h * this.dpr));
+    if (this.offEl) {
+      this.offEl.width = Math.max(1, Math.round(w * this.dpr));
+      this.offEl.height = Math.max(1, Math.round(h * this.dpr));
+    }
+    this.gl?.resize(w, h, dpr);
     this.sizeCanvases();
     this.markStage();
   }
@@ -173,22 +222,20 @@ export class PrismEngine {
     this.leaveTimer = window.setTimeout(() => {
       const gone = this.leaving;
       this.leaving = -1;
-      if (gone >= 0 && gone !== this.active) this.stores[gone]?.trim();
+      if (gone >= 0 && gone !== this.lead()) this.stores[gone]?.trim();
     }, SETTLE_MS);
+    this.loadPoster(this.lead());
+    this.syncLoading();
     this.syncFrames();
-    // the incoming banner shows the frame for the CURRENT progress (never restarts at frame 1)
-    this.warm(i);
-    this.stores.forEach((st, bi) => st?.setPrimary(bi === i));
-    this.stores[i]?.focus(this.frames[i], 0);
     this.markStage();
   }
 
   /** Hero on/off screen. Offscreen = no loading, no drawing; onscreen = draw the correct frame now. */
   setVisible(v: boolean) {
-    if (v === this.visible) return;
+    if (this.viewportKnown && v === this.visible) return;
+    this.viewportKnown = true;
     this.visible = v;
-    // Offscreen: stop scheduling the speculative downloads (other banners, keyframes, the window); in-flight requests finish. Back on screen: carry on.
-    this.stores.forEach((st) => st?.hold(!v));
+    this.syncLoading();
     if (v) {
       this.syncFrames();
       this.markStage();
@@ -206,7 +253,12 @@ export class PrismEngine {
   private mark(b: number) {
     if (this.disposed) return;
     this.dirty.add(b);
-    if (!this.visible || this.raf) return;
+    if (!this.visible) return;
+    if (this.gl) {
+      this.gl.request();
+      return;
+    }
+    if (this.raf) return;
     this.raf = requestAnimationFrame(() => {
       this.raf = 0;
       this.draw();
@@ -246,6 +298,22 @@ export class PrismEngine {
     }
   }
 
+  private ctxs = new WeakMap<HTMLCanvasElement, CanvasRenderingContext2D | null>();
+  private shade: { w: number; g: CanvasGradient } | null = null;
+  private ctx2d(c: HTMLCanvasElement) {
+    if (!this.ctxs.has(c)) this.ctxs.set(c, c.getContext("2d"));
+    return this.ctxs.get(c) ?? null;
+  }
+  private ribShade(ctx: CanvasRenderingContext2D, w: number): CanvasGradient {
+    if (this.shade?.w === w) return this.shade.g;
+    const g = ctx.createLinearGradient(0, 0, w, 0);
+    g.addColorStop(0, "rgba(255,255,255,.05)");
+    g.addColorStop(0.4, "rgba(255,255,255,0)");
+    g.addColorStop(1, "rgba(0,0,0,.14)");
+    this.shade = { w, g };
+    return g;
+  }
+
   private draw() {
     if (this.disposed || !this.visible || !this.w || !this.grid.length) return;
     const todo = [...this.dirty].filter((b) => this.stage().includes(b));
@@ -254,22 +322,18 @@ export class PrismEngine {
       const row = this.grid[bi];
       if (!row) continue;
       if (bi === this.blank) {
-        row.forEach((c) => c.getContext("2d")?.clearRect(0, 0, c.width, c.height));
+        row.forEach((c) => this.ctx2d(c)?.clearRect(0, 0, c.width, c.height));
         continue;
       }
       this.compose(bi);
       const n = row.length;
       const sw = this.off.width / n;
       row.forEach((c, i) => {
-        const ctx = c.getContext("2d");
+        const ctx = this.ctx2d(c);
         if (!ctx) return;
         ctx.drawImage(this.off, i * sw, 0, sw, this.off.height, 0, 0, c.width, c.height);
-        // subtle per-rib shading so the wall reads as ribbed (as in the approved canvas)
-        const sh = ctx.createLinearGradient(0, 0, c.width, 0);
-        sh.addColorStop(0, "rgba(255,255,255,.05)");
-        sh.addColorStop(0.4, "rgba(255,255,255,0)");
-        sh.addColorStop(1, "rgba(0,0,0,.14)");
-        ctx.fillStyle = sh;
+        // subtle per-rib shading so the wall reads as ribbed (as in the approved canvas); one gradient per rib width, reused
+        ctx.fillStyle = this.ribShade(ctx, c.width);
         ctx.fillRect(0, 0, c.width, c.height);
       });
     }
@@ -279,20 +343,64 @@ export class PrismEngine {
     }
   }
 
-  /** Fixed "cover" crop for every frame, so only the pixels change — never position or scale. */
-  private compose(bi: number) {
-    const ctx = this.offCtx;
-    const W = this.off.width;
-    const H = this.off.height;
+  /**
+   * The picture a face shows now. The requested frame if it is decoded; while it is still loading keep showing the LAST RENDERED frame (never a blank or a
+   * jump to some other frame); only before anything was rendered fall back to the nearest valid frame, then the poster.
+   * "ground" = the dark hero ground (a poster still on its way); "placeholder" = no picture at all, or it failed to load.
+   */
+  private pick(bi: number): { img: HTMLImageElement } | "ground" | "placeholder" {
     const store = this.stores[bi];
-    // The requested frame if it is decoded; while it is still loading keep showing the LAST RENDERED frame (never a blank or a jump
-    // to some other frame); only before anything was rendered fall back to the nearest valid frame, then the poster.
     const exact = store && store.usable ? store.get(this.frames[bi]) : null;
     const frame = exact ?? this.shown[bi] ?? (store && store.usable ? store.best(this.frames[bi]) : null);
     const poster = this.posters[bi];
     const img = frame ?? (poster && poster.naturalWidth > 0 ? poster : null);
     if (img && (exact || !this.shown[bi])) this.shown[bi] = img;
-    if (img) {
+    if (img) return { img };
+    const b = this.banners[bi];
+    if ((b.poster || b.sequence) && !this.posterFailed.has(bi) && !(store && !store.usable && !b.poster)) return "ground";
+    return "placeholder";
+  }
+
+  /** WebGL mode: what each of the three faces shows (called by the renderer for every frame it draws). */
+  faceSources(): FaceSource[] {
+    const stage = this.stage();
+    this.dirty.clear();
+    const out = this.banners.map((b, bi): FaceSource => {
+      if (bi === this.blank) return { kind: "blank" };
+      // faces that are not turned towards the viewer keep what they last showed (as the 2D canvases did)
+      const p = stage.includes(bi) ? this.pick(bi) : this.shown[bi] ? { img: this.shown[bi]! } : this.pick(bi);
+      if (p === "ground") return { kind: "ground" };
+      if (p === "placeholder") {
+        let c = this.placeholders.get(bi);
+        if (!c) {
+          c = document.createElement("canvas");
+          c.width = 1280;
+          c.height = 800;
+          const ctx = c.getContext("2d");
+          if (ctx) this.placeholder(ctx, b, c.width, c.height);
+          this.placeholders.set(bi, c);
+        }
+        return { kind: "img", el: c, w: c.width, h: c.height };
+      }
+      return { kind: "img", el: p.img, w: p.img.naturalWidth, h: p.img.naturalHeight };
+    });
+    // the first frame the renderer draws counts as painted, even when the face in front is the opening's empty one (as with the 2D canvases): the loader and the
+    // opening wait for this signal, and the opening starts precisely from that empty front face
+    if (!this.painted) {
+      this.painted = true;
+      queueMicrotask(() => { if (!this.disposed) this.onFirstPaint(); });
+    }
+    return out;
+  }
+
+  /** Fixed "cover" crop for every frame, so only the pixels change — never position or scale. */
+  private compose(bi: number) {
+    const ctx = this.offCtx;
+    const W = this.off.width;
+    const H = this.off.height;
+    const p = this.pick(bi);
+    if (typeof p === "object") {
+      const img = p.img;
       ctx.fillStyle = "#0F0F0E";
       ctx.fillRect(0, 0, W, H);
       const k = Math.max(W / img.naturalWidth, H / img.naturalHeight);
@@ -301,15 +409,12 @@ export class PrismEngine {
       ctx.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
       return;
     }
-    // A banner whose poster is still on its way shows the dark ground (the poster replaces it the moment it decodes); the labelled placeholder is only for a banner
-    // that has no picture at all, or whose picture failed to load.
-    const b = this.banners[bi];
-    if ((b.poster || b.sequence) && !this.posterFailed.has(bi) && !(store && !store.usable && !b.poster)) {
+    if (p === "ground") {
       ctx.fillStyle = "#0F0F0E";
       ctx.fillRect(0, 0, W, H);
       return;
     }
-    this.placeholder(ctx, b, W, H);
+    this.placeholder(ctx, this.banners[bi], W, H);
   }
 
   /** Last-resort labelled placeholder (no sequence, no poster). */
@@ -335,5 +440,6 @@ export class PrismEngine {
     cancelAnimationFrame(this.raf);
     clearTimeout(this.leaveTimer);
     this.stores.forEach((s) => s?.dispose());
+    this.gl = null;
   }
 }

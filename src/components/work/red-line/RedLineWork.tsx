@@ -1,11 +1,13 @@
 "use client";
 
+import { moveLayer } from "@/lib/motion-hint";
+
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type CSSProperties } from "react";
 import { loaderGate } from "@/components/brand/page-loader/loader-gate";
+import { responsiveImg } from "@/lib/media/responsive";
 import { useMedia, useTabHidden } from "@/lib/use-media";
 import type { RedLineContent, RedLineProject } from "./red-line-data";
-import "./red-line.css";
 
 /**
  * Selected work — "The Red Line" (concept F of the canvas "RMZ — Selected Work / Radical Explorations"). RMZ's Interrupt → Reframe → Resolve,
@@ -148,34 +150,45 @@ export function RedLineWork({ content, projects }: { content: RedLineContent; pr
     let last = 0;
 
     // ── Layout: every frame and every block of words, solved from the stage's real size (resize, web fonts, a cover's real shape) ──
+    // Each stop yields when it needs layout after a write. Advance every stop to that point,
+    // then commit the whole batch. Wrapping rounds now cost one layout per pass across all projects.
+    const writes: (() => void)[] = [];
     const place = (el: HTMLElement | null, x: number, y: number) => {
-      if (!el) return;
-      el.style.left = px(x);
-      el.style.top = px(y);
+      if (el) writes.push(() => {
+        el.style.left = px(x);
+        el.style.top = px(y);
+      });
     };
     const widthOf = (el: HTMLElement | null, w: number) => {
-      if (el) el.style.width = px(w);
+      if (el) writes.push(() => { el.style.width = px(w); });
     };
     /** Keeps the CSS size of a heavy line unless its longest word would not fit; then shrinks it (a name never breaks inside a word). */
-    const fitType = (el: HTMLElement | null) => {
+    function* fitType(el: HTMLElement | null): Generator<void, void> {
+      if (el) writes.push(() => { el.style.fontSize = ""; });
+      yield;
       if (!el) return;
-      el.style.fontSize = "";
       let fs = parseFloat(getComputedStyle(el).fontSize) || 40;
-      for (let k = 0; k < 6 && el.scrollWidth > el.clientWidth + 1 && fs > 18; k++) {
-        fs = Math.max(18, Math.floor((fs * el.clientWidth) / el.scrollWidth));
-        el.style.fontSize = px(fs);
+      for (let k = 0; k < 6 && fs > 18; k++) {
+        const width = el.clientWidth, text = el.scrollWidth;
+        if (text <= width + 1) break;
+        fs = Math.max(18, Math.floor((fs * width) / text));
+        const size = px(fs);
+        writes.push(() => { el.style.fontSize = size; });
+        yield;
       }
-    };
+    }
     /** A long name at the larger size: smaller until it takes at most `max` lines (it never breaks inside a word). */
-    const capLines = (el: HTMLElement | null, max: number) => {
+    function* capLines(el: HTMLElement | null, max: number): Generator<void, void> {
       if (!el) return;
       for (let k = 0; k < 6; k++) {
         const fs = parseFloat(el.style.fontSize || getComputedStyle(el).fontSize) || 40;
         const lh = parseFloat(getComputedStyle(el).lineHeight) || fs * 0.92;
         if (Math.round(el.offsetHeight / lh) <= max || fs <= 36) return;
-        el.style.fontSize = px(Math.max(36, Math.floor(fs * 0.9)));
+        const size = px(Math.max(36, Math.floor(fs * 0.9)));
+        writes.push(() => { el.style.fontSize = size; });
+        yield;
       }
-    };
+    }
     const layout = () => {
       const W = pin.clientWidth, H = pin.clientHeight;
       if (!W || !H) return;
@@ -188,14 +201,14 @@ export function RedLineWork({ content, projects }: { content: RedLineContent; pr
       const top = desk ? clamp(H * 0.03, 18, 40) : clamp(H * 0.035, 12, 28);
       const avail = Math.max(240, H - top - (desk ? 56 : 50)); // the rail sits below this
 
-      const words = (el: HTMLElement): Stop => {
+      function* words(el: HTMLElement): Generator<void, Stop> {
         const small = part(el, ".rl-kick"), mask = part(el, ".rl-tmask"), below = part(el, ".rl-below");
         const cw = W - 2 * M;
         widthOf(small, cw);
         widthOf(mask, cw);
         widthOf(below, Math.min(cw, desk ? 700 : 460));
         const head = part(mask, ".rl-h");
-        fitType(head);
+        yield* fitType(head);
         const kh = small?.offsetHeight ?? 0, bh = below?.offsetHeight ?? 0;
         let hh = mask?.offsetHeight ?? 0;
         const kg = small ? (desk ? 28 : 16) : 0;
@@ -205,7 +218,9 @@ export function RedLineWork({ content, projects }: { content: RedLineContent; pr
         // a long heading (dashboard words) on a short screen: smaller, so the whole block stays on the stage
         for (let k = 0; k < 4 && head && hh > 0 && rest + hh > avail; k++) {
           const fs = parseFloat(head.style.fontSize || getComputedStyle(head).fontSize) || 40;
-          head.style.fontSize = px(Math.max(32, Math.floor(fs * Math.max(0.5, (avail - rest) / hh))));
+          const size = px(Math.max(32, Math.floor(fs * Math.max(0.5, (avail - rest) / hh))));
+          writes.push(() => { head.style.fontSize = size; });
+          yield;
           hh = mask?.offsetHeight ?? 0;
         }
         const y0 = top + Math.max(0, (avail - (rest + hh)) / 2);
@@ -218,14 +233,16 @@ export function RedLineWork({ content, projects }: { content: RedLineContent; pr
           rise: (mask?.firstElementChild as HTMLElement | null) ?? null, riseBy: hh * 1.04,
           fades: [small, below].filter((e): e is HTMLElement => !!e),
         };
-      };
+      }
 
-      const project = (el: HTMLElement, i: number): Stop => {
+      function* project(el: HTMLElement, i: number): Generator<void, Stop> {
         const ar = ratios[i], frame = frames[i + 1];
         const mask = part(el, ".rl-tmask"), meta = part(el, ".rl-meta"), name = part(mask, ".rl-name");
         const setShape = (shape: string, align: "start" | "end") => {
-          if (mask) mask.dataset.shape = shape;
-          if (meta) meta.dataset.align = align;
+          writes.push(() => {
+            if (mask) mask.dataset.shape = shape;
+            if (meta) meta.dataset.align = align;
+          });
         };
         let R: Rect;
         if (desk && ar < 1.5) {
@@ -240,8 +257,8 @@ export function RedLineWork({ content, projects }: { content: RedLineContent; pr
           const tw = clamp(W - 2 * M - fw - gap, 280, 680);
           widthOf(mask, tw);
           widthOf(meta, tw);
-          fitType(name);
-          capLines(name, 3);
+          yield* fitType(name);
+          yield* capLines(name, 3);
           const nh = mask?.offsetHeight ?? 0, mh = meta?.offsetHeight ?? 0, th = nh + 32 + mh, gw = fw + gap + tw;
           const x0 = clamp((W - gw) / 2 + (i % 2 ? -1 : 1) * W * 0.04, M, Math.max(M, W - M - gw));
           R = { x: x0, y: top + (avail - fh) / 2, w: fw, h: fh };
@@ -254,30 +271,30 @@ export function RedLineWork({ content, projects }: { content: RedLineContent; pr
           // wrap the name onto more lines).
           const maxW = clamp(W * 0.72, 600, 1360), metaW = clamp(W * 0.21, 270, 360), mg = clamp(W * 0.028, 32, 48);
           let fw = maxW, fh = fw / ar, side = true, nameW = 0, nh = 0, mh = 0;
-          const measure = () => {
+          function* measure(): Generator<void, number> {
             side = fw - metaW - mg >= 260;
             nameW = side ? fw - metaW - mg : Math.max(fw, 320);
             setShape("wide", side ? "end" : "start");
             widthOf(mask, nameW);
             widthOf(meta, side ? metaW : nameW);
-            fitType(name);
-            capLines(name, 2);
+            yield* fitType(name);
+            yield* capLines(name, 2);
             nh = mask?.offsetHeight ?? 0;
             mh = meta?.offsetHeight ?? 0;
             return side ? Math.max(nh, mh) : nh + 20 + mh;
-          };
+          }
           for (let pass = 0; pass < 6; pass++) {
-            const fit = Math.min(maxW / ar, Math.max(140, avail - 24 - measure()));
+            const fit = Math.min(maxW / ar, Math.max(140, avail - 24 - (yield* measure())));
             if (Math.abs(fit - fh) < 0.5) break;
             fh = pass > 1 ? Math.min(fh, fit) : fit; // a name that keeps changing its number of lines: the frame only gets smaller from here
             fw = fh * ar;
           }
-          let th = measure();
+          let th = yield* measure();
           if (fh + 24 + th > avail + 0.5) {
             // still too tall (the last narrowing put the name on one more line): smaller, so nothing runs into the rail
             fh = Math.max(140, avail - 24 - th);
             fw = fh * ar;
-            th = measure();
+            th = yield* measure();
           }
           const x = M + (W - 2 * M - fw) * [0.5, 0.22, 0.78, 0.36, 0.64][i % 5];
           const y0 = top + Math.max(0, (avail - (fh + 24 + th)) / 2);
@@ -292,8 +309,8 @@ export function RedLineWork({ content, projects }: { content: RedLineContent; pr
           const cw = Math.min(W - 2 * M, 680), cx = (W - cw) / 2;
           widthOf(mask, cw);
           widthOf(meta, cw);
-          fitType(name);
-          capLines(name, 3);
+          yield* fitType(name);
+          yield* capLines(name, 3);
           const nh = mask?.offsetHeight ?? 0, mh = meta?.offsetHeight ?? 0, textH = 20 + nh + 14 + mh;
           const maxH = Math.max(avail * 0.3, Math.min(avail * (ar < 1 ? 0.66 : 0.56), avail - textH));
           let fw = cw, fh = fw / ar;
@@ -308,8 +325,7 @@ export function RedLineWork({ content, projects }: { content: RedLineContent; pr
         }
         if (frame) {
           place(frame, R.x, R.y);
-          frame.style.width = px(R.w);
-          frame.style.height = px(R.h);
+          writes.push(() => { frame.style.width = px(R.w); frame.style.height = px(R.h); });
         }
         const vertical = ar < 1;
         return {
@@ -319,9 +335,21 @@ export function RedLineWork({ content, projects }: { content: RedLineContent; pr
           rise: (mask?.firstElementChild as HTMLElement | null) ?? null, riseBy: (mask?.offsetHeight ?? 0) * 1.04,
           fades: meta ? [meta] : [],
         };
-      };
+      }
 
-      stops = items.map((el, j) => (j === 0 || j === n + 1 ? words(el) : project(el, j - 1)));
+      const tasks = items.map((el, j) => j === 0 || j === n + 1 ? words(el) : project(el, j - 1));
+      const pending = new Set(tasks.keys());
+      stops = [];
+      while (pending.size) {
+        for (const j of pending) {
+          const result = tasks[j].next();
+          if (!result.done) continue;
+          stops[j] = result.value;
+          pending.delete(j);
+        }
+        for (const commit of writes) commit();
+        writes.length = 0;
+      }
       // Each line starts at the end nearest to where the previous one finished, so the square's trip stays short.
       for (let j = 1; j < stops.length; j++) {
         const pe = stops[j - 1].E, s = stops[j];
@@ -398,7 +426,7 @@ export function RedLineWork({ content, projects }: { content: RedLineContent; pr
           frame.style.clipPath = `inset(${px(R.h / 2 - half)} 0 ${px(R.h / 2 - half)} 0)`;
         }
         show(frame, true);
-        if (pic) pic.style.transform = `scale(${(1.08 - 0.08 * o).toFixed(4)})`;
+        if (pic) moveLayer(pic, `scale(${(1.08 - 0.08 * o).toFixed(4)})`);
       } else {
         show(ea, false);
         show(eb, false);
@@ -415,7 +443,7 @@ export function RedLineWork({ content, projects }: { content: RedLineContent; pr
       // Resolve: the words rise out of the line and leave upwards; the smaller words fade with them.
       const tin = st.proj ? eio((t - 0.4) / 0.1) : eio((t - 0.22) / 0.24);
       const tout = st.proj ? eio((t - 0.5) / 0.08) : eio((t - 0.54) / 0.18);
-      if (st.rise) st.rise.style.transform = `translate3d(0,${px((1 - tin - tout) * st.riseBy)},0)`;
+      if (st.rise) moveLayer(st.rise, `translate3d(0,${px((1 - tin - tout) * st.riseBy)},0)`);
       const vis = tin * (1 - tout);
       for (const f of st.fades) f.style.opacity = String(r2(vis));
       flag(items[ai], "read", vis > 0.6); // its links take clicks only while readable
@@ -775,7 +803,7 @@ export function RedLineWork({ content, projects }: { content: RedLineContent; pr
       navAt = performance.now();
     };
     let gateOn = false;
-    /** Wheel, touch and keys are listened to only while the section is near the screen (a wheel listener that can cancel scrolling costs the page otherwise). */
+    /** Wheel, touch and keys are listened to only while the section is on screen (a wheel listener that can cancel scrolling costs the page otherwise). */
     const gate = (on: boolean) => {
       if (on === gateOn) return;
       gateOn = on;
@@ -849,7 +877,6 @@ export function RedLineWork({ content, projects }: { content: RedLineContent; pr
     const io = new IntersectionObserver(
       ([e]) => {
         inView = e.isIntersecting;
-        gate(inView);
         if (inView) {
           // Arriving from far away (a jump to another section): start at the stop the page is at, without replaying the moves on the way.
           lastY = yIn();
@@ -864,6 +891,9 @@ export function RedLineWork({ content, projects }: { content: RedLineContent; pr
       { rootMargin: "25% 0px" },
     );
     io.observe(root);
+    // Keep the video preparation margin independent of scroll interception.
+    const input = new IntersectionObserver(([e]) => gate(e.isIntersecting && e.intersectionRatio > 0), { threshold: 0.000001 });
+    input.observe(root);
     const ro = new ResizeObserver(relayout);
     ro.observe(pin);
     window.addEventListener("scroll", onScroll, { passive: true });
@@ -879,6 +909,7 @@ export function RedLineWork({ content, projects }: { content: RedLineContent; pr
       io.disconnect();
       ro.disconnect();
       window.removeEventListener("scroll", onScroll);
+      input.disconnect();
       gate(false);
       document.removeEventListener("click", onNav, true);
       window.removeEventListener("hashchange", onNav);
@@ -947,7 +978,7 @@ export function RedLineWork({ content, projects }: { content: RedLineContent; pr
                     <span className="rl-pic">
                       {p.image && (
                         // eslint-disable-next-line @next/next/no-img-element -- the frame takes the picture's own shape
-                        <img src={p.image.src} alt="" width={p.image.width} height={p.image.height} loading="lazy" decoding="async" />
+                        <img src={p.image.src} alt="" width={p.image.width} height={p.image.height} {...responsiveImg(p.image.src, "(max-width: 1023px) 92vw, 78vw", p.image.width)} loading="lazy" decoding="async" />
                       )}
                       {p.video && <video data-src={p.video.src} muted loop playsInline preload="metadata" aria-hidden="true" tabIndex={-1} />}
                     </span>

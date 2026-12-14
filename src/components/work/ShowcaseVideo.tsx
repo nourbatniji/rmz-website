@@ -72,6 +72,8 @@ function PlayCover({ still, onPlay }: { still?: string | null; onPlay: () => voi
           className="wk-film-cover"
           src={still}
           alt=""
+          loading="lazy"
+          decoding="async"
           onError={(e) => {
             const img = e.currentTarget;
             if (img.src.includes("/maxresdefault.")) img.src = img.src.replace("/maxresdefault.", "/hqdefault.");
@@ -88,6 +90,26 @@ function PlayCover({ still, onPlay }: { still?: string | null; onPlay: () => voi
 function FileVideo({ src, poster, autoplay }: { src: string; poster?: string; autoplay?: boolean }) {
   const ref = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
+  // The file is attached only when the film is about half a screen away (or played): a page of films no longer downloads a piece of each one on arrival.
+  const [near, setNear] = useState(false);
+
+  useEffect(() => {
+    const v = ref.current;
+    if (!v || near) return;
+    const io = new IntersectionObserver(([entry]) => {
+      if (entry?.isIntersecting) {
+        setNear(true);
+        io.disconnect();
+      }
+    }, { rootMargin: "50% 0px" });
+    io.observe(v);
+    return () => io.disconnect();
+  }, [near]);
+
+  useEffect(() => {
+    // A film started from its cover before its file was attached starts as soon as it is.
+    if (playing && near) void ref.current?.play().catch(() => {});
+  }, [playing, near]);
 
   useEffect(() => {
     // Leaving the page (or it being hidden) pauses the film and puts the cover back.
@@ -112,18 +134,20 @@ function FileVideo({ src, poster, autoplay }: { src: string; poster?: string; au
     );
     io.observe(v);
     return () => io.disconnect();
-  }, [autoplay, src]);
+  }, [autoplay, src, near]); // re-observed once the file is attached, so a film already on screen starts
 
   // Start a quarter-second in, so the still shown before it plays is a real picture and not the black first frame many reels open on.
   const shown = src.includes("#") ? src : `${src}#t=0.25`;
   const covered = !autoplay && !playing;
   return (
     <>
-      <video ref={ref} className="wk-vid" src={shown} poster={poster} controls={!covered} playsInline preload="metadata" muted={!!autoplay} loop={!!autoplay} />
+      {/* With a poster nothing is fetched before play; without one, the first frames are fetched (once near) so the still is a real picture. */}
+      <video ref={ref} className="wk-vid" src={near ? shown : undefined} poster={poster} controls={!covered} playsInline preload={poster ? "none" : "metadata"} muted={!!autoplay} loop={!!autoplay} />
       {covered && (
         <PlayCover
           still={poster}
           onPlay={() => {
+            setNear(true);
             setPlaying(true);
             void ref.current?.play().catch(() => {});
           }}

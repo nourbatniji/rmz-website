@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
+import { responsiveImg } from "@/lib/media/responsive";
 
 /**
  * The next project's cover at the bottom of a project page, in a frame of the cover's own shape so none of it is cut
@@ -26,6 +27,9 @@ export function NextCover({ src, ratio }: { src: string; ratio: number | null })
         ref={img}
         src={src}
         alt=""
+        {...responsiveImg(src, "(max-width: 1023px) 100vw, 50vw")}
+        loading="lazy"
+        decoding="async"
         onLoad={(e) => {
           const el = e.currentTarget;
           if (!ratio && el.naturalWidth) setMeasured(el.naturalWidth / el.naturalHeight);

@@ -1,5 +1,6 @@
 "use client";
 
+import { flushSync } from "react-dom";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent as RKeyboardEvent, PointerEvent as RPointerEvent } from "react";
 import type { LensContent, ServiceTaxonomyItem } from "@/content/types";
@@ -146,10 +147,10 @@ export function OrbitServices({ content, services, variant, id = "services-orbit
   useEffect(() => {
     const el = stageRef.current;
     if (!el) return;
-    const fit = () => setBox({ w: el.clientWidth, h: el.clientHeight });
-    const ro = new ResizeObserver(fit);
-    ro.observe(el);
-    fit();
+    // Read client size (content + padding, like before) inside the observer callback, where layout is already
+    // up to date so the read costs nothing. contentRect alone would drop the padding and shrink the dial.
+    const ro = new ResizeObserver(() => setBox({ w: el.clientWidth, h: el.clientHeight }));
+    ro.observe(el, { box: "border-box" });
     return () => ro.disconnect();
   }, [mobile, scrollLinked]);
 
@@ -186,29 +187,52 @@ export function OrbitServices({ content, services, variant, id = "services-orbit
     if (!track || !pin) return;
     let raf = 0, last = 0;
     const total = timelineAt(0, N, TL).total;
-    const qOf = () => clamp((hh() - track.getBoundingClientRect().top) / Math.max(1, track.offsetHeight - pin.offsetHeight), 0, 1) * total;
+    let header = hh(), span = Math.max(1, track.offsetHeight - pin.offsetHeight);
+    const qOf = () => clamp((header - track.getBoundingClientRect().top) / span, 0, 1) * total;
+    let target = qOf();
     const show = (q: number) => { const t = timelineAt(q, N, TL); apply(t.kf); setLift(t.lift); if (W) setSeg(cameraAt(q, N, WORLD_TL)); };
+    // Commit the lens, labels and camera together before the browser paints. Leaving these updates
+    // pending past paint would make the next scroll event synchronously lay out the previous frame.
+    const paint = (q: number) => flushSync(() => show(q));
     const tick = (now: number) => {
       raf = 0;
-      const t = qOf();
+      const t = target;
       const dt = last ? now - last : 16;
       last = now;
       const cur = qCur.current;
       const d = t - cur;
       const far = Math.abs(d) / total; // fraction of the whole timeline we are behind
-      if (far > 0.25 || dt > 100 || Math.abs(d) < 0.004) { qCur.current = t; show(t); last = 0; return; } // fast jump, stalled frame or settled: exact, no catch-up
+      if (far > 0.25 || dt > 100 || Math.abs(d) < 0.004) { qCur.current = t; paint(t); last = 0; return; } // fast jump, stalled frame or settled: exact, no catch-up
       const tau = TAU / (1 + 40 * Math.max(0, far - 0.06)); // = TAU for ordinary scrolling (behind by < 6 % of the scene); tightens for a fling so it never drifts long
       qCur.current = cur + d * (1 - Math.exp(-dt / tau));
-      show(qCur.current);
+      paint(qCur.current);
       raf = requestAnimationFrame(tick);
     };
-    const kick = () => { if (!raf) { last = 0; raf = requestAnimationFrame(tick); } };
+    const kick = () => { target = qOf(); if (!raf) { last = 0; raf = requestAnimationFrame(tick); } };
     selKRef.current = 0;
-    qCur.current = qOf();
+    qCur.current = target;
     show(qCur.current);
-    window.addEventListener("scroll", kick, { passive: true });
+    // Follow the page scroll only while the section is near the screen (elsewhere the timeline is clamped at its start or end and nothing changes);
+    // crossing back in or out settles it exactly once.
+    let on = false;
+    const listen = (v: boolean) => {
+      if (v === on) return;
+      on = v;
+      if (v) window.addEventListener("scroll", kick, { passive: true });
+      else window.removeEventListener("scroll", kick);
+      kick();
+    };
+    const near = new IntersectionObserver(([e]) => listen(e.isIntersecting), { rootMargin: "50% 0px" });
+    near.observe(track);
+    const sizes = new ResizeObserver(() => {
+      header = hh();
+      span = Math.max(1, track.offsetHeight - pin.offsetHeight);
+      kick();
+    });
+    sizes.observe(track);
+    sizes.observe(pin);
     window.addEventListener("resize", kick);
-    return () => { window.removeEventListener("scroll", kick); window.removeEventListener("resize", kick); cancelAnimationFrame(raf); };
+    return () => { sizes.disconnect(); near.disconnect(); window.removeEventListener("scroll", kick); window.removeEventListener("resize", kick); cancelAnimationFrame(raf); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scrollLinked, mobScroll, N]);
 
@@ -217,12 +241,10 @@ export function OrbitServices({ content, services, variant, id = "services-orbit
     if (!mobScroll) return;
     const pin = mPinRef.current;
     if (!pin) return;
-    const measure = () => setPinH(pin.clientHeight);
-    measure();
-    window.addEventListener("resize", measure);
-    const ro = new ResizeObserver(measure);
-    ro.observe(pin);
-    return () => { window.removeEventListener("resize", measure); ro.disconnect(); };
+    // clientHeight includes the pin's padding (18 + 20 px): the dial's room is sized from that, as before.
+    const ro = new ResizeObserver(() => setPinH(pin.clientHeight));
+    ro.observe(pin, { box: "border-box" });
+    return () => ro.disconnect();
   }, [mobScroll, N]);
 
   // ── world prototype: first choice where nothing is scroll-linked (interactive variant, reduced motion) ──

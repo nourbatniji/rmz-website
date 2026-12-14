@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, type CSSProperties } from "react";
 import type { AllWorkContent, WorkCategory } from "@/content/work-types";
 import type { CategoryFilter } from "@/lib/work-filters";
+import { responsiveImg } from "@/lib/media/responsive";
 import "./all-work.css";
 
 /** One card: what the page needs of a published project. */
@@ -211,6 +212,7 @@ function Card({ card: c, eager }: { card: AllWorkCard; eager: boolean }) {
             <img
               src={cover.src}
               alt=""
+              {...responsiveImg(cover.src, `(max-width: 767px) 100vw, ${Math.min(100, Math.ceil(15.5 * r * 1.5))}vw`, cover.width)}
               width={cover.width}
               height={cover.height}
               loading={eager ? "eager" : "lazy"}

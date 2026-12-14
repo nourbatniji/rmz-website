@@ -1,9 +1,10 @@
 "use client";
 
-import "./minds.css";
+// styles: home-sections.css (bundled for the homepage; see that file)
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import type { MindsContent } from "@/content/types";
 import { useEntrance } from "@/lib/use-entrance";
+import { responsiveImg } from "@/lib/media/responsive";
 
 /**
  * Minds — columns of minds / team members (formerly "ServiceFins"; canvas "HOME - MINDS SECTION"). NOT a services section:
@@ -56,6 +57,8 @@ function getRevealOrder(n: number): number[] {
 }
 
 const DESKTOP = "(min-width: 1024px)";
+/** A column's visible box: every .mind is open-width and clipped (minds.css), so its own rect is not what shows; .mind-box is. */
+const visibleBox = (el: HTMLElement) => (el.querySelector<HTMLElement>(".mind-box") ?? el).getBoundingClientRect();
 const REDUCED = "(prefers-reduced-motion: reduce)";
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 const reducedMotion = () => window.matchMedia(REDUCED).matches;
@@ -114,13 +117,16 @@ export function Minds({ content }: { content: MindsContent }) {
       list.style.setProperty("--rp", v === 0 ? "0" : v === 1 ? "1" : v.toFixed(4));
       if (v >= 1) finish();
     };
-    const target = (): number => {
+    let start = 0, D = 1;
+    const measureEntrance = () => {
       const vh = window.innerHeight;
       const hh = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--header-h")) || 92;
-      const start = hh + 0.8 * (vh - hh); // section top at 80 % of the usable viewport (below the header) → reveal begins
+      start = hh + 0.8 * (vh - hh); // section top at 80 % of the usable viewport (below the header) → reveal begins
       const above = parseFloat(getComputedStyle(root).paddingTop) || 0; // the flat red space above the columns
       const end = vh - list.offsetHeight - 20 - above; // section top at which the complete list is on screen
-      const D = clamp(start - end, 380, 760);
+      D = clamp(start - end, 380, 760);
+    };
+    const target = (): number => {
       R.max = Math.max(R.max, clamp((start - root.getBoundingClientRect().top) / D, 0, 1)); // ratchet: never goes back
       return R.max;
     };
@@ -145,6 +151,7 @@ export function Minds({ content }: { content: MindsContent }) {
       cancelAnimationFrame(raf);
       raf = 0;
       if (!desktop.matches || reduced.matches) return finish();
+      measureEntrance();
       write(target());
     };
     const hh = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--header-h")) || 92;
@@ -256,7 +263,7 @@ export function Minds({ content }: { content: MindsContent }) {
     const s = scrollerRef.current;
     if (!s) return;
     const sr = s.getBoundingClientRect();
-    const r = el.getBoundingClientRect();
+    const r = visibleBox(el);
     const pad = parseFloat(getComputedStyle(s).scrollPaddingLeft) || 0;
     let dx = 0;
     if (r.left < sr.left + pad) dx = r.left - sr.left - pad;
@@ -497,7 +504,7 @@ export function Minds({ content }: { content: MindsContent }) {
     const sr = s.getBoundingClientRect();
     const pad = parseFloat(getComputedStyle(s).scrollPaddingLeft) || 0;
     const xs = targets.map((el) => {
-      const r = el.getBoundingClientRect();
+      const r = visibleBox(el);
       return { l: r.left - sr.left + s.scrollLeft - pad, r: r.right - sr.left + s.scrollLeft };
     });
     const viewR = s.scrollLeft + s.clientWidth;
@@ -554,6 +561,7 @@ export function Minds({ content }: { content: MindsContent }) {
               const plateId = `${uid}-p${i}`;
               return (
                 <div role="listitem" key={item.id} className={`mind ${open ? "mind-open" : ""}`} style={style}>
+                  <span className="mind-box" aria-hidden="true" />
                   <button type="button" className="mind-cover" aria-expanded={open} aria-controls={plateId} onClick={() => pick(i)}>
                     <span className="mind-num t-meta" aria-hidden="true">
                       {item.number}
@@ -569,6 +577,7 @@ export function Minds({ content }: { content: MindsContent }) {
                           <img
                             src={item.image.src}
                             alt={item.image.alt}
+                            {...responsiveImg(item.image.src, "(max-width: 1023px) 100vw, 40vw", item.image.width)}
                             loading="lazy"
                             decoding="async"
                             style={{ objectPosition: item.imagePosition }}

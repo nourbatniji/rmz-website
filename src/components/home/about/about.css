@@ -15,21 +15,37 @@
 .ab-pend { position: absolute; left: 12px; bottom: 12px; z-index: 2; background: var(--color-cream); color: var(--color-ink); font-weight: 600; font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; padding: 3px 7px; }
 .ab-liquid { position: absolute; inset: 0; width: 100%; height: 100%; display: block; visibility: hidden; pointer-events: none; }
 
-/* ── Plain list (default: mobile, reduced motion, no JS) ── */
-.ab-flip { display: none; }
-.ab-static { display: block; padding: calc(var(--header-h) + 24px) var(--gutter) 72px; }
-.ab-list { list-style: none; margin: 28px 0 0; padding: 0; display: grid; gap: 56px; }
-.ab-simg { position: relative; overflow: hidden; aspect-ratio: 4 / 5; max-height: 72svh; width: 100%; background: linear-gradient(150deg, rgba(255, 255, 255, 0.28), rgba(0, 0, 0, 0.34)), var(--c); }
-.ab-simg img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.ab-item .ab-title { margin-top: 18px; font-size: clamp(44px, 12vw, 72px); }
-@media (min-width: 640px) {
-  .ab-list { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; }
+/* Without motion, interleave the shared image and copy columns in a one- or two-column list. */
+@media (prefers-reduced-motion: reduce), (scripting: none) {
+  .ab-stage { padding: calc(var(--header-h) + 24px) var(--gutter) 72px; }
+  .ab-imgcol, .ab-mrail, .ab-txtcol { display: contents; }
+  .ab-index, .ab-mnum, .ab-mctl, .ab-bar, [data-ab-count] { display: none; }
+  .ab-grid { margin-top: 28px; display: grid; grid-template-columns: minmax(0, 1fr); }
+  .ab-img { order: calc(2 * var(--step)); }
+  .ab-txt { order: calc(2 * var(--step) + 1); }
+  .ab-txt:not(:last-child) { padding-bottom: 56px; }
+  .ab-title { margin-top: 18px; font-size: clamp(44px, 12vw, 72px); }
+  @media (min-width: 640px) {
+    .ab-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; }
+    .ab-img { order: calc(2 * var(--pair)); }
+    .ab-txt { order: calc(2 * var(--pair) + 1); }
+    .ab-img:last-child:nth-child(odd) { grid-column: 1; }
+    .ab-txt:last-child:nth-child(odd) { grid-column: 1; }
+    .ab-txt:nth-last-child(2):nth-child(odd) { padding-bottom: 0; }
+  }
+.ab-img { position: relative; overflow: hidden; aspect-ratio: 4 / 5; max-height: 72svh; width: 100%; background: linear-gradient(150deg, rgba(255, 255, 255, 0.28), rgba(0, 0, 0, 0.34)), var(--c); }
+.ab-img img { display: block; width: 100%; height: 100%; object-fit: cover; }
 }
 
+@media not all and (scripting: none) {
+@media (prefers-reduced-motion: no-preference) {
+  .ab-img:not(:first-child), .ab-txt:not(:first-child) { opacity: 0; }
+}
 /* ── Scroll-linked swipe: mobile / tablet, motion allowed (the plain list above stays for reduced motion / no JS) ── */
-.ab-mob { display: none; }
+
 @media (max-width: 1023.98px) and (prefers-reduced-motion: no-preference) {
-  .ab-static { display: none; }
+  .ab-grid { display: contents; }
+  .ab-index { display: none; }
   /* --ab-hh: where the pinned stage starts = the header BAR's real height (60 px phones / 72 px tablets + the notch inset), not --header-h (84 / 92),
      which also covers the header's soft gradient: on the ink stage that gradient is invisible, so the 24 px it reserved was just empty space above the
      "Selected work" row. The freed height goes to the picture. */
@@ -41,11 +57,11 @@
   .ab-mbar i { display: block; height: 3px; width: 0; background: var(--color-red); }
   .ab-mcards { overflow: hidden; margin-right: calc(var(--gutter) * -1); flex: none; }
   .ab-mrail { position: relative; width: var(--ab-cw); height: calc(var(--ab-cw) * 1.25); }
-  .ab-mcard { position: absolute; left: 0; top: 0; overflow: hidden; width: var(--ab-cw); height: calc(var(--ab-cw) * 1.25); background: linear-gradient(150deg, rgba(255, 255, 255, 0.28), rgba(0, 0, 0, 0.34)), var(--c); will-change: opacity, transform; } /* no drop shadow: the cards sit above the text, so it darkened the title and description */
+  .ab-mcard { position: absolute; left: 0; top: 0; overflow: hidden; width: var(--ab-cw); height: calc(var(--ab-cw) * 1.25); background: linear-gradient(150deg, rgba(255, 255, 255, 0.28), rgba(0, 0, 0, 0.34)), var(--c); } /* no drop shadow: the cards sit above the text, so it darkened the title and description */
   .ab-mcard img { display: block; width: 100%; height: 100%; object-fit: cover; }
   .ab-mnum { position: absolute; left: 16px; top: 12px; z-index: 2; font-weight: 900; font-size: 13px; letter-spacing: 0.1em; color: var(--color-ink); }
   .ab-mtxts { display: grid; }
-  .ab-mtxt { grid-area: 1 / 1; will-change: opacity; }
+  .ab-mtxt { grid-area: 1 / 1; }
   .ab-mtxt .ab-title { font-size: clamp(40px, 13vw, 56px); }
   .ab-mtxt .ab-body { margin-top: 12px; font-size: 15px; max-width: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
   /* Bigger images, one column, everything starting on the same left edge as the "Selected work" label.
@@ -116,7 +132,8 @@
 
 /* ── Scroll-linked stage: desktop, motion allowed ── */
 @media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
-  .ab-static { display: none; }
+  .ab-mrow, .ab-mrail { display: contents; }
+  .ab-mnum, .ab-mctl { display: none; }
   .ab-flip { display: block; --ab-step: clamp(320px, 46svh, 460px); }
   .ab-track { position: relative; height: calc(100svh - var(--header-h) + var(--ab-n) * var(--ab-step)); }
   .ab-stage { position: sticky; top: var(--header-h); height: calc(100svh - var(--header-h)); overflow: hidden; background: var(--color-ink); padding: 0 var(--gutter); box-sizing: border-box; }
@@ -131,13 +148,14 @@
   .ab-idx:hover { opacity: 1 !important; }
   /* The column fills its grid track; the 3:4 frames are fitted inside it with container units, so they can never outgrow the track and overlap the text. */
   .ab-imgcol { position: relative; height: 100%; max-height: 700px; width: 100%; min-width: 0; container-type: size; }
-  .ab-img { position: absolute; inset: 0; margin: auto; width: min(100cqw, 75cqh); height: min(100cqh, 133.333cqw); overflow: hidden; background: linear-gradient(150deg, rgba(255, 255, 255, 0.28), rgba(0, 0, 0, 0.34)), var(--c); box-shadow: 0 30px 60px rgba(0, 0, 0, 0.45); will-change: opacity, transform; }
+  .ab-img { position: absolute; inset: 0; margin: auto; width: min(100cqw, 75cqh); height: min(100cqh, 133.333cqw); overflow: hidden; background: linear-gradient(150deg, rgba(255, 255, 255, 0.28), rgba(0, 0, 0, 0.34)), var(--c); box-shadow: 0 30px 60px rgba(0, 0, 0, 0.45); }
   .ab-img img { display: block; width: 100%; height: 100%; object-fit: cover; }
   .ab-txtcol { position: relative; align-self: stretch; min-width: 0; container-type: inline-size; }
-  .ab-txt { position: absolute; left: 0; right: 0; top: 50%; translate: 0 -50%; will-change: opacity, transform; }
+  .ab-txt { position: absolute; left: 0; right: 0; top: 50%; translate: 0 -50%; }
   .ab-title { font-size: clamp(40px, min(18cqw, 11svh), 96px); } /* scales with the text column so the longest name always fits */
   .ab-body { font-size: clamp(14px, 2.1svh, 17px); margin-top: clamp(14px, 2.4svh, 22px); }
   .ab-txt:focus-within { outline: none; }
+}
 }
 
 @media (min-width: 1024px) {
