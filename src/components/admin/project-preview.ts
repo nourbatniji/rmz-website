@@ -3,7 +3,7 @@ import type { ImageRef } from "@/content/types";
 import type { PageBlock, WorkCategory, WorkProject } from "@/content/work-types";
 
 type Obj = Record<string, unknown>;
-const CATEGORIES: WorkCategory[] = ["brand", "camp", "dig", "cont"];
+const CATEGORIES: WorkCategory[] = ["brand", "camp", "dig", "photo", "cont"];
 const DEFAULT_PALETTE: WorkProject["palette"] = ["#0F0F0E", "#2A2A28", "#FFCA26", "#F3E8CC"];
 const str = (v: unknown, fallback = "") => (typeof v === "string" ? v : fallback);
 /** A saved list of pictures (gallery, moodboard) → the ones that have a file, in order. */

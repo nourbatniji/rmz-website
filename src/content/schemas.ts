@@ -202,7 +202,7 @@ export const workIntroSchema = z.object({
   headingLead: text,
   headingEmphasis: text,
   intro: text,
-  categories: z.array(z.object({ id: z.enum(["all", "brand", "camp", "dig", "cont"]), label: required("Label") })).min(1),
+  categories: z.array(z.object({ id: z.enum(["all", "brand", "camp", "dig", "photo", "cont"]), label: required("Label") })).min(1),
   emptyTitle: text,
   emptyBody: text,
   contact: z.object({ label: required("Label"), href: linkSchema }),
@@ -423,7 +423,7 @@ export const projectSlugSchema = z
   .max(60)
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Lowercase letters, numbers and single dashes only");
 
-export const projectCategorySchema = z.enum(["brand", "camp", "dig", "cont"]);
+export const projectCategorySchema = z.enum(["brand", "camp", "dig", "photo", "cont"]);
 
 export function toWorkProject(
   row: { id?: string; slug: string; name: string; category: string; body: unknown },

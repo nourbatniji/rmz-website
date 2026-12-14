@@ -7,7 +7,7 @@ import type { WebsitePresentation } from "./website-presentation";
  * Layout and motion stay in code; this holds copy, ordering and media references.
  */
 
-export type WorkCategory = "brand" | "camp" | "dig" | "cont";
+export type WorkCategory = "brand" | "camp" | "dig" | "photo" | "cont";
 
 /**
  * The project page, built entirely from blocks: every part of the page, from the title to the credits, is a block that can be

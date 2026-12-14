@@ -156,7 +156,7 @@ export function legacyPage(p: WorkProject): ProjectPage {
         const two = keep("showcase.image2");
         if (p.category === "brand") {
           add({ ...base, type: "brand", panel: keep("showcase.logo"), swatches: keep("showcase.swatches"), top: T("showcase.logoTop", "Logo system · placeholder wordmark"), bottom: T("showcase.logoBottom", "Temporary type: Figtree · Playfair Display") });
-        } else if ((p.category === "camp" || p.category === "cont") && filmTall) {
+        } else if ((p.category === "camp" || p.category === "photo" || p.category === "cont") && filmTall) {
           add({
             ...base,
             type: "row",
@@ -190,7 +190,7 @@ export function legacyPage(p: WorkProject): ProjectPage {
             caption: (one || two) && keep("showcase.caption") ? T("showcase.caption", "Selected screens and responsive view. Interaction demo to be linked when the live site is verified.") : undefined,
           });
         } else {
-          // Content and production: a column of two pictures (or the summary) beside the production film.
+          // Photography and video production: a column of two pictures (or the summary) beside the production film.
           let side: PageCell = empty;
           if (one && two) side = { ...pic("showcase.image1", "1:1"), below: pic("showcase.image2", "3:2") };
           else if (one) side = pic("showcase.image1", "1:1");

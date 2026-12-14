@@ -7,6 +7,7 @@ import { devCareersContent } from "@/content/dev/careers";
 import { PHONE_DEFAULTS, type CollaborationsContent } from "@/content/collab-types";
 import * as s from "@/content/schemas";
 import { SECTION_KEYS, type SectionKey } from "@/lib/admin/section-meta";
+import { withAllCategories } from "@/lib/work-filters";
 
 export { SECTION_KEYS, isSectionKey } from "@/lib/admin/section-meta";
 export type { SectionKey } from "@/lib/admin/section-meta";
@@ -69,11 +70,13 @@ const CLOSING_KEYS = ["closingLabel", "closingLead", "closingEmphasis", "closing
 /**
  * Selected work's closing line (the Red Line's last stop) was added later: content saved before it existed gets the built-in words, on the
  * site and in the dashboard form. A field left empty on purpose stays empty.
+ * The same goes for a filter added later (Photography): it joins the saved filters with its default label, so it can be renamed in the dashboard.
  */
 export function withWorkIntroDefaults<T extends object>(intro: T): T {
   const d = defaultSection("workIntro") as Record<string, unknown>;
   const out = { ...intro } as Record<string, unknown>;
   for (const k of CLOSING_KEYS) if (out[k] === undefined) out[k] = d[k];
+  if (Array.isArray(out.categories)) out.categories = withAllCategories(out.categories);
   return out as T;
 }
 
