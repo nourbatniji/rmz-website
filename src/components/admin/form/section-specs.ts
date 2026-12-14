@@ -46,6 +46,25 @@ export const SECTION_FIELDS: Record<SectionKey, Field[]> = {
         { kind: "text", name: "href", label: "Link", help: "#services for a section, /path for a page, https://… for another site." },
       ],
     },
+    {
+      kind: "group",
+      name: "squares",
+      label: "Logo squares",
+      help: "The logo's three squares travel through the homepage: they come out from under the header logo, wander between sections and land on a spot in each one. Visitors who ask for reduced motion never see them.",
+      fallback: () => ({ enabled: true, speed: "fast" }),
+      fields: [
+        { kind: "toggle", name: "enabled", label: "Show on the homepage", onLabel: "On", offLabel: "Off" },
+        {
+          kind: "select",
+          name: "speed",
+          label: "Speed",
+          options: [
+            { value: "fast", label: "Fast (lively, the first version)" },
+            { value: "slow", label: "Slow (a calm glide)" },
+          ],
+        },
+      ],
+    },
   ],
   // Hero: only what HeroThreeWorlds actually renders. Not shown (kept untouched in the saved content): `headline` (old fallback if a banner has no headline pair), `intro` and `scrollHint`
   // (no longer displayed), and each banner's `number` (only used by the empty-artwork placeholder).
@@ -490,15 +509,26 @@ export const SECTION_FIELDS: Record<SectionKey, Field[]> = {
       max: 50,
       defaultCount: DEFAULT_SELECTION_COUNT,
     },
-    { kind: "text", name: "label", label: "Section label" },
+    { kind: "text", name: "label", label: "Section label", help: "The small red line above the heading. The number of projects is added after it." },
     { kind: "text", name: "headingLead", label: "Heading: first part" },
-    { kind: "text", name: "headingEmphasis", label: "Heading: italic part" },
-    { kind: "text", name: "intro", label: "Intro", multiline: true, rows: 3 },
+    { kind: "text", name: "headingEmphasis", label: "Heading: italic part", help: "Shown in red italics, on its own line." },
+    { kind: "text", name: "intro", label: "Intro", multiline: true, rows: 3, help: "Under the red line, above “View all work”." },
+    {
+      kind: "group",
+      label: "After the last project",
+      help: "The line's last stop, before Collaborations. In the text, {count} becomes the number of published projects. Leave a field empty for none.",
+      fields: [
+        { kind: "text", name: "closingLabel", label: "Small label", placeholder: "End of the selection" },
+        { kind: "text", name: "closingLead", label: "Heading: first part", placeholder: "The full" },
+        { kind: "text", name: "closingEmphasis", label: "Heading: italic part", placeholder: "archive.", help: "Shown in red italics, on its own line." },
+        { kind: "text", name: "closingText", label: "Text", multiline: true, rows: 2, placeholder: "{count} projects across identity, campaigns, digital and production." },
+      ],
+    },
     {
       kind: "list",
       name: "categories",
       label: "Filters",
-      help: "Also used on the All Work page, where a filter is only shown while it has published projects.",
+      help: "Not shown on the homepage. They name and order the All Work page's filters, where a filter is only shown while it has published projects.",
       fixed: true,
       fixedOrder: true,
       title: (it) => str(it, "label", "Filter"),

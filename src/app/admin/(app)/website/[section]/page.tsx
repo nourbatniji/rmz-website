@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { DEFAULT_NO_ROLES } from "@/content/dev/careers";
 import { SectionEditor } from "@/components/admin/SectionEditor";
 import { stableStringify, type Obj } from "@/components/admin/form/spec";
-import { defaultSection, isSectionKey } from "@/lib/content/sections";
+import { defaultSection, isSectionKey, withWorkIntroDefaults } from "@/lib/content/sections";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/admin/session";
 import type { ProjectOption } from "@/components/admin/form/ProjectSelectionField";
@@ -44,8 +44,8 @@ export default async function SectionPage({ params }: { params: Promise<{ sectio
   if (!isSectionKey(section)) notFound();
   const [row, projects] = await Promise.all([db.siteSection.findUnique({ where: { key: section } }), section === "workIntro" ? projectOptions() : Promise.resolve(undefined)]);
   const base = (row ? row.draft : defaultSection(section)) as Obj;
-  // The All Work page's small label was added later: content saved before it gets the default in the form too.
-  const initial = section === "hero" ? withHeroDefaults(base) : section === "allWork" && base.label === undefined ? { ...base, label: (defaultSection("allWork") as Obj).label } : section === "footer" && base.careersLink === undefined ? { ...base, careersLink: "Careers" } : section === "careers" ? { ...base, noRoles: { ...DEFAULT_NO_ROLES, ...(base.noRoles as Obj | undefined) } } : base;
+  // The All Work page's small label and Selected work's closing line were added later: content saved before them gets the defaults in the form too.
+  const initial = section === "hero" ? withHeroDefaults(base) : section === "workIntro" ? withWorkIntroDefaults(base) : section === "allWork" && base.label === undefined ? { ...base, label: (defaultSection("allWork") as Obj).label } : section === "footer" && base.careersLink === undefined ? { ...base, careersLink: "Careers" } : section === "careers" ? { ...base, noRoles: { ...DEFAULT_NO_ROLES, ...(base.noRoles as Obj | undefined) } } : base;
   return (
     <SectionEditor
       key={section}

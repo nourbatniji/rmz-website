@@ -1,6 +1,6 @@
 # Work section (archive + project pages)
 
-**Routes:** Selected work = homepage section `#work` (a curated choice, placed after Minds) · `/work` = All Work, every published project (see the last section) · `/work/[slug]` (project, opened from either) · **Components:** `src/components/work/` (`WorkArchive.tsx`, `ProjectCase.tsx`, `art.ts`, `work.css`) · **Content:** `src/content/work-types.ts`, `src/content/dev/work.ts`, read only through `src/lib/content/work.ts`.
+**Routes:** Selected work = homepage section `#work` (a curated choice, placed after Minds) · `/work` = All Work, every published project (see the last section) · `/work/[slug]` (project, opened from either) · **Components:** `src/components/work/` (`red-line/` = Selected work, `ProjectCase.tsx`, `art.ts`, `work.css`) · **Content:** `src/content/work-types.ts`, `src/content/dev/work.ts`, read only through `src/lib/content/work.ts`.
 
 ## Source of truth
 - Archive: canvas **B3 · The Spatial Collection** (WorkB3, centred caption, no index, no footer), desktop 1440 + mobile 390.
@@ -72,3 +72,7 @@ swipe sideways, or the block is hidden. Space above: 0 / 24 / 40 / 64 / 120 px (
 - Not chosen yet (`selection` missing or null) = the first 6 published projects. An explicitly empty list stays empty (the section's empty state). A chosen project that is later unpublished or deleted is skipped on the site and marked in the editor (`src/lib/work-selection.ts`). The draft preview resolves the draft choice against the published projects, so it shows what publishing would show.
 - Cards are numbered 01, 02… within the selection. "View all work ↗" links to `/work` (under the intro on desktop; beside the small label on phones, so the heading keeps its single line).
 - Project pages: "← All work" and "Back to all work" now go to `/work`. Saved header / footer links are not rewritten (the header's Work link still targets `/#work`).
+
+## Update — Selected work is now The Red Line
+
+The homepage Selected work (`#work`) no longer uses the B3 perspective carousel: concept **F — The Red Line** replaces it (`src/components/work/red-line/`, see docs/selected-work-red-line.md). The archive notes above ("Archive", "one scroll = one project", "scroll only over the cards", "Scroll model (current)", "activation only when the stage is aligned") describe the retired `WorkArchive` and no longer apply. Still true: the curated `selection`, "View all work ↗" to `/work`, links to `/work/[slug]`, the projects numbered 01, 02… within the selection. The filters are no longer shown on the homepage; they still name and order All Work's filters.

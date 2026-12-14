@@ -26,3 +26,5 @@ Mismatches to confirm:
 > Board 5 (HOME - SERVICES SECTION) is built as `ServicesLens` (section id `services`) — see docs/lens-section.md. It replaces the "Services dial" dev marker.
 
 > Section identity (clarified): **Services = the lens** (`ServicesLens`, id `services`); **Minds = the eight columns** below it (`Minds`, id `minds`, formerly `ServiceFins`). Header nav: Capabilities → `#services`, Studio → `#minds` (Studio mapping pending confirmation).
+
+> Selected work (`#work`, after Minds) is built as `RedLineWork` — concept F "The Red Line" — see docs/selected-work-red-line.md. It replaced the "Spatial collection" carousel (`WorkArchive`) in Dec 2026.

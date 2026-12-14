@@ -1,7 +1,9 @@
 /* StatementRotator — ported from the approved canvas ("HOME - TEXT SECTION"). Scoped with .stm-. */
-.stm-root { position: relative; width: 100%; height: 560px; background: #0f0f0e; overflow: hidden; }
-@media (min-width: 768px) { .stm-root { height: 720px; } }
-@media (min-width: 1024px) { .stm-root { height: 900px; } }
+/* One screen tall, so the section can hold the screen while scrolls change the word (use-statement-hold.ts). svh = the screen with a phone's
+   browser bars showing, so the counter is never under them; when the bars hide, the few extra pixels above and below are the neighbours' black. */
+.stm-root { position: relative; width: 100%; height: 100vh; height: 100svh; min-height: 320px; background: #0f0f0e; overflow: hidden; }
+/* Held: the page itself does not scroll; scrolls only change the word. The scrollbar's room is kept, so nothing shifts sideways. */
+html.stm-held { overflow: hidden; overscroll-behavior: none; scrollbar-gutter: stable; }
 
 .stm-stage { position: absolute; left: 50%; top: 0; width: min(1440px, 100%); height: 100%; transform: translateX(-50%); }
 
