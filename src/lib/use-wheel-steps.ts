@@ -16,7 +16,7 @@ import { useEffect, useRef } from "react";
 const SIL = 200; // ms of silence that ends a wheel gesture
 const SETTLE_MAX = 450; // ms an approach gesture may keep the wheel native once the cards are in place
 const THR = 40; // px of wheel travel that counts as a step
-const BUSY = 700; // ms a step takes to land
+const BUSY = 480; // ms a step takes to land (= DUR in step-scroll.ts)
 
 type Opts = {
   active: boolean;

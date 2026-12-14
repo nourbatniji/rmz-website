@@ -2,14 +2,14 @@
  * One gesture = one step for pinned, scroll-linked sections (touch swipe + settle). Wheel input uses `useWheelSteps` (src/lib/use-wheel-steps.ts).
  *
  * The section keeps its tall track + sticky stage, but the page scroll inside the pinned range is driven here: a swipe (or wheel gesture) moves
- * exactly one item — the page glides to that item's scroll position (≈ 0.7 s, eased) and stops there — never half way between two. At the first /
+ * exactly one item — the page glides to that item's scroll position (≈ 0.5 s, eased) and stops there — never half way between two. At the first /
  * last item the gesture passes through natively, so the section is never a trap. A scroll that ends between items (scrollbar, keys, approach
  * momentum) settles on the nearest one.
  */
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const SWIPE = 40; // px of finger travel that counts as a step
-const DUR = 700;
+const DUR = 480; // ms one step's glide takes (was 700: felt slow in About, 14 Dec 2026); keep BUSY in use-wheel-steps.ts equal
 const SETTLE_MS = 160;
 
 export type StepScroll = {

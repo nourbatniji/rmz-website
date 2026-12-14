@@ -139,18 +139,6 @@ function about(ctx: Ctx): Dock | null {
   return { key: `about:${cur.dataset.abIdx ?? "0"}`, targets: row(lr.right + S(ctx, 30) + size / 2, nr.top + nr.height / 2, size * 1.45), size, still: true };
 }
 
-function services(ctx: Ctx): Dock | null {
-  const root = q('#services.orb-root[data-variant="A"]');
-  const stage = root && q('.orb-stage[data-pinned="1"]', root);
-  const lens = root && q(".orb-box", root);
-  if (!stage || !lens || !pinned(box(stage), ctx)) return null;
-  // the lens box is 740 × 752 design units, lens centre (370, 404), rim radius 300, labels from 328: orbit in the clear ring between
-  const r = box(lens), k = r.width / 740;
-  const cx = r.left + 370 * k, cy = r.top + 404 * k, rad = 314 * k;
-  const a0 = ctx.now / 4800 - 1.9; // one turn ≈ 30 s
-  return { key: "services", targets: [0, 1, 2].map((j) => [cx + Math.cos(a0 + j * 0.12) * rad, cy + Math.sin(a0 + j * 0.12) * rad] as Pt), size: clamp(13 * k, 9, 18), still: false };
-}
-
 function minds(ctx: Ctx): Dock | null {
   const list = q("#minds .minds-list");
   if (!list || list.getAttribute("data-reveal") === "on") return null; // the columns are still growing in
@@ -296,5 +284,6 @@ function closingPhone(ctx: Ctx): Dock | null {
   return { key: "footer", ...squaresIn(r, vb), still: true };
 }
 
-export const DESKTOP: Partial<Record<SectionId, (ctx: Ctx) => Dock | null>> = { hero, showreel, statement, about, services, minds, work, closing };
+// Services (the lens) has no spot: the squares keep wandering over it.
+export const DESKTOP: Partial<Record<SectionId, (ctx: Ctx) => Dock | null>> = { hero, showreel, statement, about, minds, work, closing };
 export const PHONE: Partial<Record<SectionId, (ctx: Ctx) => Dock | null>> = { hero, showreel, closing: closingPhone };
