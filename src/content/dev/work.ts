@@ -33,6 +33,14 @@ const COPY: Record<WorkCategory, CategoryCopy> = {
     keys: ["One story per screen", "Motion only where it explains", "Layouts that recompose, not shrink"],
     deliverables: ["Site architecture", "Desktop and mobile designs", "Interaction prototypes", "Front-end build"],
   },
+  photo: {
+    about: "Demo copy: a photo shoot planned around the product, from the shot list to the final retouched set.",
+    services: "Art direction, photography, retouching",
+    brief: "Demo copy. A brand needed one consistent set of pictures for its shop, its feed and its print.",
+    idea: "One light, one mood, every product.",
+    keys: ["A shot list built from where the pictures will live", "One look across product and lifestyle", "Crops planned before the camera clicks"],
+    deliverables: ["Product photography", "Lifestyle photography", "Retouched final set", "Asset library"],
+  },
   cont: {
     about: "Demo copy: a production sprint covering film, photography and short-form content.",
     services: "Direction, production, post",
@@ -47,7 +55,8 @@ const DISCIPLINE: Record<WorkCategory, string> = {
   brand: "Brand identity",
   camp: "Campaign",
   dig: "Digital experience",
-  cont: "Content & production",
+  photo: "Photography",
+  cont: "Video production",
 };
 
 const PALETTES: WorkProject["palette"][] = [
@@ -115,7 +124,8 @@ export const devWorkContent: WorkContent = {
     { id: "brand", label: "Branding & Identity" },
     { id: "camp", label: "Campaigns" },
     { id: "dig", label: "Digital" },
-    { id: "cont", label: "Content & Production" },
+    { id: "photo", label: "Photography" },
+    { id: "cont", label: "Video Production" },
   ],
   emptyTitle: "Nothing here yet.",
   emptyBody: "No projects have been published yet. Tell us about yours.",

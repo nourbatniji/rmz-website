@@ -80,6 +80,8 @@ const SHOWCASE: Record<string, PageElement[]> = {
   dig: [el("showcase.image1", "showcase", "Desktop screen", "image", "Big picture inside the browser window frame", "16:10"), el("showcase.image2", "showcase", "Mobile screen", "image", "Tall picture inside the phone frame, on the right", "9:19"), el("showcase.caption", "showcase", "Screens caption", "text", undefined, undefined, "Selected screens and responsive view. Interaction demo to be linked when the live site is verified.")],
   cont: [el("showcase.image1", "showcase", "Square picture", "image", "Square picture, top left, beside the production film", "1:1"), el("showcase.image2", "showcase", "Wide picture", "image", "Wide picture under the square one", "3:2"), el("showcase.text", "showcase", "Summary beside the film (shown when both pictures are deleted)", "text"), el("showcase.film", "showcase", "Production film", "video")],
 };
+// A photography project's showcase has the same parts as a production one (the two categories were one until Dec 2026).
+SHOWCASE.photo = SHOWCASE.cont;
 
 const FIXED_ELEMENTS: Record<string, PageElement[]> = {
   top: [el("top.about", "top", "Summary paragraph", "text")],

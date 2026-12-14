@@ -663,7 +663,8 @@ export const PROJECT_CATEGORIES = [
   { value: "brand", label: "Brand identity" },
   { value: "camp", label: "Campaign" },
   { value: "dig", label: "Digital" },
-  { value: "cont", label: "Content and production" },
+  { value: "photo", label: "Photography" },
+  { value: "cont", label: "Video production" },
 ];
 
 export const PROJECT_FIELDS: Field[] = [

@@ -19,7 +19,7 @@ const idSchema = z.string().min(1).max(64);
 const statusSchema = z.enum(["draft", "published"]);
 const CONFLICT = "Someone else changed or deleted this project while you were editing. Reload the page, then redo your changes.";
 
-const CATEGORY_LABEL: Record<string, string> = { brand: "Brand identity", camp: "Campaign", dig: "Digital experience", cont: "Content and production" };
+const CATEGORY_LABEL: Record<string, string> = { brand: "Brand identity", camp: "Campaign", dig: "Digital experience", photo: "Photography", cont: "Video production" };
 
 const slugify = (s: string) =>
   s
