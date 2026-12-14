@@ -1,0 +1,14 @@
+/* The three logo squares (LogoSquares). Fixed, never interactive, moved with transform + opacity only. Prefix: lsq- */
+.lsq { position: fixed; inset: 0; z-index: 55; pointer-events: none; overflow: hidden; contain: strict; }
+.lsq-q { position: absolute; left: 0; top: 0; width: 32px; height: 32px; opacity: 0; transform-origin: 50% 50%; will-change: transform, opacity; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35); transition: box-shadow 0.4s; }
+.lsq-q:nth-child(1) { background: #ffca26; }
+.lsq-q:nth-child(2) { background: #f86015; }
+.lsq-q:nth-child(3) { background: #9acc42; }
+/* home, on the cream footer paper */
+.lsq-q.is-flat { box-shadow: none; }
+/* with a mouse a square can be picked up and thrown; the invisible margin makes the small ones easy to catch */
+.lsq-q.is-grab { pointer-events: auto; cursor: grab; touch-action: none; }
+.lsq-q.is-grab::before { content: ""; position: absolute; inset: -40px; }
+.lsq-q.is-held { cursor: grabbing; transition: none; }
+@media (prefers-reduced-motion: reduce) { .lsq { display: none; } }
+@media print { .lsq { display: none; } }

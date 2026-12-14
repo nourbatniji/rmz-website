@@ -45,6 +45,25 @@ export const SECTION_FIELDS: Record<SectionKey, Field[]> = {
         { kind: "text", name: "href", label: "Link", help: "#services for a section, /path for a page, https://… for another site." },
       ],
     },
+    {
+      kind: "group",
+      name: "squares",
+      label: "Logo squares",
+      help: "The logo's three squares travel through the homepage: they come out from under the header logo, wander between sections and land on a spot in each one. Visitors who ask for reduced motion never see them.",
+      fallback: () => ({ enabled: true, speed: "fast" }),
+      fields: [
+        { kind: "toggle", name: "enabled", label: "Show on the homepage", onLabel: "On", offLabel: "Off" },
+        {
+          kind: "select",
+          name: "speed",
+          label: "Speed",
+          options: [
+            { value: "fast", label: "Fast (lively, the first version)" },
+            { value: "slow", label: "Slow (a calm glide)" },
+          ],
+        },
+      ],
+    },
   ],
   // Hero: only what HeroThreeWorlds actually renders. Not shown (kept untouched in the saved content): `headline` (old fallback if a banner has no headline pair), `intro` and `scrollHint`
   // (no longer displayed), and each banner's `number` (only used by the empty-artwork placeholder).
