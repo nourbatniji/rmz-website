@@ -1,5 +1,7 @@
 "use client";
 
+import { moveLayer } from "@/lib/motion-hint";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PHONE_DEFAULTS, phoneRows, type CollabPartner, type CollaborationsContent } from "@/content/collab-types";
 import { aspectOf, clamp, MagnetFace, Mark, useMedia } from "./shared";
@@ -69,9 +71,7 @@ export function CollabRows({ content, anchorId }: { content: CollaborationsConte
   useEffect(() => {
     const el = field.current;
     if (!el) return;
-    const read = () => setWidth(Math.round(el.getBoundingClientRect().width));
-    read();
-    const ro = new ResizeObserver(read);
+    const ro = new ResizeObserver(([entry]) => setWidth(Math.round(entry.contentRect.width)));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
@@ -95,13 +95,13 @@ export function CollabRows({ content, anchorId }: { content: CollaborationsConte
         S.vel += (S.speed - S.vel) * (1 - Math.exp(-dt / 0.9)); // after a push or a rush they ease back to their speed
         S.off += S.vel * dt;
       }
-      if (t1.current && L1) t1.current.style.transform = `translate3d(${(-mod(S.off, L1)).toFixed(2)}px,0,0)`;
-      if (t2.current && L2) t2.current.style.transform = `translate3d(${(mod(S.off * 0.85, L2) - L2).toFixed(2)}px,0,0)`;
+      if (t1.current && L1) moveLayer(t1.current, `translate3d(${(-mod(S.off, L1)).toFixed(2)}px,0,0)`);
+      if (t2.current && L2) moveLayer(t2.current, `translate3d(${(mod(S.off * 0.85, L2) - L2).toFixed(2)}px,0,0)`);
       // the rows lean and the square tips only while the speed changes
       const lean = clamp((S.vel - S.speed) * 0.04, -5, 5);
       if (w1.current) w1.current.style.transform = `skewX(${(-lean).toFixed(2)}deg)`;
       if (w2.current) w2.current.style.transform = `skewX(${lean.toFixed(2)}deg)`;
-      if (sq.current) sq.current.style.transform = `rotate(${clamp((S.vel - S.speed) * 0.12, -16, 16).toFixed(2)}deg)`;
+      if (sq.current) moveLayer(sq.current, `rotate(${clamp((S.vel - S.speed) * 0.12, -16, 16).toFixed(2)}deg)`);
       if (visible) raf = requestAnimationFrame(frame);
     };
     const io = new IntersectionObserver(([e]) => {
@@ -308,20 +308,36 @@ export function CollabRows({ content, anchorId }: { content: CollaborationsConte
         motion.target = live.current.drift;
       }
     };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("wheel", onWheel, { passive: false });
-    window.addEventListener("touchstart", onTouchStart, { passive: true });
-    window.addEventListener("touchmove", onTouchMove, { passive: false });
-    window.addEventListener("keydown", onKey);
-    window.addEventListener("pointerdown", input, { passive: true });
+    // The listeners that can cancel scrolling (wheel, touchmove) — and the rest of the hold's input — are attached only while the section intersects the viewport:
+    // a non-passive listener on the window makes the browser wait for the main thread on every scroll of the whole page.
+    let on = false;
+    const listen = (v: boolean) => {
+      if (v === on) return;
+      on = v;
+      if (v) {
+        S.lastY = window.scrollY;
+        window.addEventListener("scroll", onScroll, { passive: true });
+        window.addEventListener("wheel", onWheel, { passive: false });
+        window.addEventListener("touchstart", onTouchStart, { passive: true });
+        window.addEventListener("touchmove", onTouchMove, { passive: false });
+        window.addEventListener("keydown", onKey);
+        window.addEventListener("pointerdown", input, { passive: true });
+      } else {
+        window.removeEventListener("scroll", onScroll);
+        window.removeEventListener("wheel", onWheel);
+        window.removeEventListener("touchstart", onTouchStart);
+        window.removeEventListener("touchmove", onTouchMove);
+        window.removeEventListener("keydown", onKey);
+        window.removeEventListener("pointerdown", input);
+        if (S.lock) setLock(false);
+      }
+    };
+    const near = new IntersectionObserver(([e]) => listen(e.isIntersecting && e.intersectionRatio > 0), { threshold: 0.000001 });
+    near.observe(sec);
     window.addEventListener("resize", onResize);
     return () => {
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("wheel", onWheel);
-      window.removeEventListener("touchstart", onTouchStart);
-      window.removeEventListener("touchmove", onTouchMove);
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("pointerdown", input);
+      near.disconnect();
+      listen(false);
       window.removeEventListener("resize", onResize);
       cancelAnimationFrame(S.glideRaf);
       window.clearTimeout(S.safety);

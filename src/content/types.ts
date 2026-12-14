@@ -20,8 +20,15 @@ export type ImageRef = {
  * An ordered image sequence for ONE banner: consecutive frames of the same scene.
  * Either an explicit frame manifest, or a numbered URL pattern. Banners may have different lengths.
  */
+/** A smaller copy of a frame list (same frames, same order), made when the frames are uploaded. */
+export type SequenceSize = { width: number; frames: string[] };
+
 export type SequenceRef =
-  | { frames: string[] }
+  | {
+      frames: string[];
+      /** Optional smaller copies (e.g. 960 and 1600 px wide); the hero loads the smallest one that covers the screen. */
+      sizes?: SequenceSize[];
+    }
   | {
       /** URL pattern; `{n}` is replaced with the zero-padded frame number. */
       pattern: string;
@@ -45,6 +52,8 @@ export type HeroBanner = {
   poster: ImageRef | null;
   /** `null` = no sequence yet (poster, then a labelled placeholder, is shown). */
   sequence: SequenceRef | null;
+  /** Optional smaller copies of the poster (e.g. 960 and 1600 px wide), made when it is uploaded with the frames. */
+  posterSizes?: { width: number; src: string; /** the poster they were made from: copies of a replaced poster are ignored */ from?: string }[];
   /** The headline shown with this banner: a bold cream lead line and a red italic emphasis line (e.g. "A DIFFERENT" / "perspective."). */
   phraseLead?: string;
   phraseEmphasis?: string;

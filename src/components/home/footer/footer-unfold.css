@@ -1,23 +1,24 @@
 /* Closing sequence — contact curtain + folded footer that unfolds once uncovered into one compact footer. Prefix: fu- (desktop ≥ 1024 px only) */
 .fu-wrap { position: relative; background: #0f0f0e; }
-.fu-track { display: none; }
+.fu-track { display: block; }
 .fu-anchor { display: block; height: 0; }
 .fu-mark { position: absolute; left: 0; width: 1px; height: 1px; pointer-events: none; }
 .fu-mark-cover { top: 0; }
 .fu-mark-form { top: var(--cc-hl, 0px); }
 .cc { display: flow-root; } /* keeps the form's bottom margin (--ce, the slowed rise) inside the cover, so its measured height includes it */
 
+@media not all and (scripting: none) {
 @media (min-width: 1024px) {
   .fu-wrap {
     --hc: calc(var(--sc, 1) * 900px);
     --hf: calc(var(--sc, 1) * 300px);
     height: calc(var(--hc) + var(--hf) + 130svh + 112svh); /* 112svh = dwell (32) + heavy pull (80), see FooterUnfold */
   }
-  .fu-cover { position: sticky; z-index: 2; top: calc(100svh - var(--hc)); will-change: transform; }
+  .fu-cover { position: sticky; z-index: 2; top: calc(100svh - var(--hc)); }
   .fu-track { display: block; position: relative; z-index: 1; margin-top: calc(var(--hf) * -1); height: calc(var(--hf) * 2 + 130svh + 112svh); }
   .fu-stage { position: sticky; top: calc(100svh - var(--hf)); height: var(--hf); overflow: hidden; background: #0f0f0e; color: #f3e8cc; font-family: var(--font-sans); }
   .fu-anchor { display: block; position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; pointer-events: none; }
-  .fu-stack { display: none; }
+
   .fu-wrap.fu-solo { height: var(--hf); }
   .fu-solo .fu-track { margin-top: 0; height: var(--hf); }
   .fu-solo .fu-stage { position: relative; top: auto; }
@@ -28,14 +29,15 @@
   .cc-t1 { position: relative; z-index: 1; height: calc(var(--hl, 0px) + var(--hf, 0px) + var(--ce, 0px)); } /* --ce: the extra scroll that halves the form's speed (ClosingCover) */
   .fu-mark-cover { scroll-margin-top: calc((var(--header-h) + 16px) * -1); } /* #collaborations: the pinned panel seats at the very top of the viewport, where it sticks */
   .fu-wrap.is-static .fu-mark-cover { scroll-margin-top: 0; }
-  .cc-lg { position: sticky; top: 0; min-height: min(100svh, 62.5vw); display: flex; flex-direction: column; justify-content: center; background: #0f0f0e; transform-origin: 50% 50%; transform: translate3d(0, calc(var(--p, 0) * -70px), 0) scale(calc(1 - var(--p, 0) * 0.05)); opacity: calc(1 - var(--p, 0) * 0.55); will-change: transform, opacity; }
-  .cc-fm { position: relative; z-index: 2; margin-top: calc((var(--hf, 0px) + var(--ce, 0px)) * -1); margin-bottom: var(--ce, 0px); transform: translate3d(0, var(--cx, 0px), 0); will-change: transform; }
+  .cc-lg { position: sticky; top: 0; min-height: min(100svh, 62.5vw); display: flex; flex-direction: column; justify-content: center; background: #0f0f0e; transform-origin: 50% 50%; transform: translate3d(0, calc(var(--p, 0) * -70px), 0) scale(calc(1 - var(--p, 0) * 0.05)); opacity: calc(1 - var(--p, 0) * 0.55); }
+  .cc-fm { position: relative; z-index: 2; margin-top: calc((var(--hf, 0px) + var(--ce, 0px)) * -1); margin-bottom: var(--ce, 0px); transform: translate3d(0, var(--cx, 0px), 0); }
   .fu-wrap.is-static .cc-t1 { height: auto; }
   .fu-wrap.is-static .cc-lg { position: static; min-height: 0; transform: none; opacity: 1; }
   .fu-wrap.is-static .cc-fm { margin-top: 0; margin-bottom: 0; transform: none; }
   .fu-wrap.is-static .fu-track { height: calc(var(--hf) * 2); }
 }
 
+@media (min-width: 1024px) {
 .fu-stage a { color: inherit; text-decoration: none; }
 .fu-stage a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
 
@@ -81,6 +83,17 @@ a.fu-so:hover, a.fu-so:focus-visible { transform: translateX(8px); color: #d5251
 .fu-sv span { display: block; transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), color 0.25s; }
 .fu-sv span:hover { transform: translateX(8px); color: #d52518; }
 
+}
+}
+@media (max-width: 1023.98px), (scripting: none) {
+  /* Flatten nested hinges so the four panel bodies become compact grid items. */
+  .fu-box, .fu-strip, .fu-p, .fu-fc, .fu-nav, .fu-sv, .fu-soc { display: contents; }
+  .fu-gh, .fu-sh { display: none; }
+  .fu-pc, .fu-top { opacity: 1 !important; pointer-events: auto !important; }
+  .fu-top, .fu-bar { color: inherit !important; }
+  .fu-up { border-color: currentColor !important; }
+  .fu-up:hover, .fu-up:focus-visible { border-color: #ffca26 !important; }
+}
 @media (prefers-reduced-motion: reduce) { .fu-stage *, .fu-stage *::before { transition: none !important; } }
 
 /* ≥ 1024 on tall screens (iPad Pro portrait / landscape, 5:4 monitors — anything narrower than 3:2): a full-screen panel would leave the logos floating
@@ -94,8 +107,10 @@ a.fu-so:hover, a.fu-so:focus-visible { transform: translateX(8px); color: #d5251
 /* Phones / tablets (< 1024 px), motion allowed: the same cover as on desktop — the brands panel stays pinned while the contact form slides up over it
    (the logos ease up a little, shrink slightly and dim as it arrives; --p comes from ClosingCover). The panel pins right under the header; one taller than
    the space below the header pins with its bottom on the screen's bottom edge instead, so no row of logos is ever hidden. Reduced motion: they simply stack. */
+@media not all and (scripting: none) {
 @media (max-width: 1023.98px) and (prefers-reduced-motion: no-preference) {
   .cc-t1 { position: relative; z-index: 1; height: calc(var(--hl, 0px) + var(--hf, 0px) + var(--ce, 0px)); }
-  .cc-lg { position: sticky; top: min(var(--header-h), calc(100svh - var(--hl, 0px))); background: #0f0f0e; transform-origin: 50% 50%; transform: translate3d(0, calc(var(--p, 0) * -40px), 0) scale(calc(1 - var(--p, 0) * 0.05)); opacity: calc(1 - var(--p, 0) * 0.55); will-change: transform, opacity; }
-  .cc-fm { position: relative; z-index: 2; margin-top: calc((var(--hf, 0px) + var(--ce, 0px)) * -1); margin-bottom: var(--ce, 0px); transform: translate3d(0, var(--cx, 0px), 0); will-change: transform; }
+  .cc-lg { position: sticky; top: min(var(--header-h), calc(100svh - var(--hl, 0px))); background: #0f0f0e; transform-origin: 50% 50%; transform: translate3d(0, calc(var(--p, 0) * -40px), 0) scale(calc(1 - var(--p, 0) * 0.05)); opacity: calc(1 - var(--p, 0) * 0.55); }
+  .cc-fm { position: relative; z-index: 2; margin-top: calc((var(--hf, 0px) + var(--ce, 0px)) * -1); margin-bottom: var(--ce, 0px); transform: translate3d(0, var(--cx, 0px), 0); }
+}
 }

@@ -15,6 +15,7 @@ import {
   type WebsiteSettings,
   type WebsiteShot,
 } from "@/content/website-presentation";
+import { responsiveImg } from "@/lib/media/responsive";
 import "./website-viewport.css";
 
 /**
@@ -67,7 +68,7 @@ function ShotImg({ shot, device, width, eager, sizes }: { shot: WebsiteShot; dev
   if (failed === shot.src) return <ShotMissing device={device} width={width} />;
   return (
     // eslint-disable-next-line @next/next/no-img-element -- screenshot inside a fixed-shape viewport frame (object-fit keeps its proportions)
-    <img ref={ref} src={shot.src} alt={shot.alt} width={shot.width} height={shot.height} sizes={sizes} loading={eager ? "eager" : "lazy"} decoding="async" draggable={false} style={shotStyle(shot)} onError={() => setFailed(shot.src)} />
+    <img ref={ref} src={shot.src} alt={shot.alt} width={shot.width} height={shot.height} sizes={sizes} {...responsiveImg(shot.src, sizes, shot.width)} loading={eager ? "eager" : "lazy"} decoding="async" draggable={false} style={shotStyle(shot)} onError={() => setFailed(shot.src)} />
   );
 }
 
@@ -141,7 +142,7 @@ function InspectImg({ shot, device, width }: { shot: WebsiteShot; device: Device
       </div>
     );
   // eslint-disable-next-line @next/next/no-img-element -- the whole screenshot at its logical width
-  return <img src={shot.src} alt={shot.alt} style={{ width }} onError={() => setFailed(true)} />;
+  return <img src={shot.src} alt={shot.alt} style={{ width }} loading="lazy" decoding="async" onError={() => setFailed(true)} />;
 }
 
 // ── Static presentation: reduced motion, a single stage, and the dashboard preview (every stage as an inspectable plate) ──

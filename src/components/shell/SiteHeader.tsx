@@ -47,27 +47,43 @@ export function SiteHeader({ brand, nav }: SiteContent) {
       return () => window.clearTimeout(t);
     }
     const ids = nav.map((n) => anchorIdOf(n.href)).filter((id): id is string => !!id && id !== "top");
-    let raf = 0;
-    const update = () => {
-      raf = 0;
+    // A section counts as "under the header" once its top has passed a line 72 px + 30 % of the screen down; the last such section (in menu order) is marked.
+    // IntersectionObserver against a band from the top of the screen to that line reports exactly those crossings, so nothing is measured on scroll.
+    const passed = new Map<string, boolean>();
+    let io: IntersectionObserver | null = null;
+    const pick = () => {
       let cur: string | null = null;
-      for (const id of ids) {
-        const el = document.getElementById(id);
-        if (el && el.getBoundingClientRect().top <= 72 + window.innerHeight * 0.3) cur = id;
-      }
+      for (const id of ids) if (passed.get(id)) cur = id;
       setActive((a) => (a === cur ? a : cur));
     };
-    const on = () => { if (!raf) raf = requestAnimationFrame(update); };
-    on();
-    window.addEventListener("scroll", on, { passive: true });
-    window.addEventListener("resize", on);
-    window.addEventListener("load", on);
-    return () => { window.removeEventListener("scroll", on); window.removeEventListener("resize", on); window.removeEventListener("load", on); if (raf) cancelAnimationFrame(raf); };
+    const observe = () => {
+      io?.disconnect();
+      const line = 72 + window.innerHeight * 0.3;
+      io = new IntersectionObserver(
+        (entries) => {
+          for (const e of entries) passed.set(e.target.id, e.boundingClientRect.top <= line);
+          pick();
+        },
+        { rootMargin: `0px 0px ${-Math.max(0, window.innerHeight - line)}px 0px`, threshold: [0] },
+      );
+      for (const id of ids) {
+        const el = document.getElementById(id);
+        if (el) io.observe(el);
+      }
+    };
+    observe();
+    // sections that mount later (client-only layouts) and a new screen height re-arm the observer
+    let t = 0;
+    const later = () => { window.clearTimeout(t); t = window.setTimeout(observe, 150); };
+    window.addEventListener("resize", later);
+    window.addEventListener("load", later);
+    window.addEventListener("rmz:layout", later);
+    return () => { io?.disconnect(); window.clearTimeout(t); window.removeEventListener("resize", later); window.removeEventListener("load", later); window.removeEventListener("rmz:layout", later); };
   }, [onHome, nav]);
 
   const logo = brand.logo ? (
     // eslint-disable-next-line @next/next/no-img-element -- official logo, svg/png, fixed height
-    <img src={brand.logo.src} alt={brand.logo.alt || brand.name} />
+    <img src={brand.logo.src} alt={brand.logo.alt || brand.name} width={brand.logo.width || undefined} height={brand.logo.height || undefined} decoding="async" />
   ) : (
     // TEMPORARY text wordmark until the official logo file is delivered.
     <span className="t-display" aria-label={brand.name}>

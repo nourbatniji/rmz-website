@@ -7,6 +7,7 @@ import { FitTitle } from "./FitTitle";
 import { ShowcaseVideo } from "./ShowcaseVideo";
 import { DEFAULT_VISIT_LABEL, safeWebsiteUrl } from "@/content/website-presentation";
 import { WebsiteViewport } from "./website/WebsiteViewport";
+import { gridCols, gridSizes, responsiveImg } from "@/lib/media/responsive";
 
 /**
  * One block of the project page (see PageBlock in src/content/work-types.ts): title, facts, a row of pictures / videos on the 12 columns,
@@ -15,7 +16,7 @@ import { WebsiteViewport } from "./website/WebsiteViewport";
  * `editing` (dashboard preview only) tags the block (data-part) and every picture / video (data-slot "<block id>.<n>") so the editor can match them.
  */
 
-type Ctx = { p: WorkProject; num?: string; editing?: boolean; /** Website block: the stage the editor has open ("<section id>:<desktop|tablet|mobile|compare>"). */ websiteFocus?: string | null };
+type Ctx = { p: WorkProject; num?: string; editing?: boolean; /** Website block: the stage the editor has open ("<section id>:<desktop|tablet|mobile|compare>"). */ websiteFocus?: string | null; /** The first block with pictures: they load at once and first; every other picture loads as the visitor nears it. */ eager?: boolean };
 
 const col = (v: string): CSSProperties => ({ gridColumn: v });
 const ALIGN = { start: "start", center: "center", end: "end" } as const;
@@ -107,16 +108,18 @@ function Play({ label }: { label: string }) {
  * One picture, video, paragraph or empty space. `style` places it (grid column, margins); `stretch` = it takes the row's height
  * instead of its own shape ("same height" rows). On phones every frame takes its own shape again (--cr).
  */
-function Cell({ c, fallback, style, stretch, slot, autoplay, p }: { c: PageCell; fallback: BlockRatio; style?: CSSProperties; stretch?: boolean; slot?: string; autoplay?: boolean; p: WorkProject }) {
+function Cell({ c, fallback, style, stretch, slot, autoplay, p, eager, cols }: { c: PageCell; fallback: BlockRatio; style?: CSSProperties; stretch?: boolean; slot?: string; autoplay?: boolean; p: WorkProject; eager?: boolean; cols?: number }) {
   const k = cellKind(c);
+  // Columns this cell spans (a cell stacked under another keeps its parent's): sets the srcset `sizes` of its picture.
+  const span = cols ?? gridCols(style?.gridColumn);
   if (k === "empty") return <div aria-hidden="true" className="wk-cell-x" style={style} />;
   if (k === "text") return <div style={style}><p className={`t-body wk-nl wk-cell-text wk-ts-${c.textSize ?? "m"}`} style={c.textAlign && c.textAlign !== "left" ? { textAlign: c.textAlign } : undefined}>{fillTokens(c.text ?? "", p)}</p></div>;
   if (c.below) {
     const { below, ...top } = c;
     return (
       <div style={style}>
-        <Cell c={top} fallback={fallback} slot={slot} autoplay={autoplay} p={p} />
-        <Cell c={below} fallback={fallback} style={{ marginTop: 24 }} slot={slot ? `${slot}b` : undefined} autoplay={autoplay} p={p} />
+        <Cell c={top} fallback={fallback} slot={slot} autoplay={autoplay} p={p} eager={eager} cols={span} />
+        <Cell c={below} fallback={fallback} style={{ marginTop: 24 }} slot={slot ? `${slot}b` : undefined} autoplay={autoplay} p={p} eager={eager} cols={span} />
       </div>
     );
   }
@@ -135,7 +138,7 @@ function Cell({ c, fallback, style, stretch, slot, autoplay, p }: { c: PageCell;
           ) : (
             <>
               {/* eslint-disable-next-line @next/next/no-img-element -- the cover fills a frame sized by its own shape */}
-              {v?.poster && <img className="wk-film-cover" src={v.poster} alt="" />}
+              {v?.poster && <img className="wk-film-cover" src={v.poster} alt="" {...responsiveImg(v.poster, gridSizes(span))} loading={eager ? "eager" : "lazy"} decoding="async" />}
               <Play label={c.label?.trim() || "Video placeholder"} />
             </>
           )}
@@ -147,7 +150,15 @@ function Cell({ c, fallback, style, stretch, slot, autoplay, p }: { c: PageCell;
     return (
       <div className={`wk-ph real${own ? " fit" : ""}`} style={st} data-slot={slot}>
         {/* eslint-disable-next-line @next/next/no-img-element -- the frame is sized by its block */}
-        <img src={im.src} alt={im.alt} style={c.position ? { objectPosition: c.position } : undefined} />
+        <img
+          src={im.src}
+          alt={im.alt}
+          {...responsiveImg(im.src, gridSizes(span), im.width)}
+          loading={eager ? "eager" : "lazy"}
+          fetchPriority={eager ? "high" : undefined}
+          decoding="async"
+          style={c.position ? { objectPosition: c.position } : undefined}
+        />
       </div>
     );
   };
@@ -224,7 +235,7 @@ function Framed({ b, num, place, children }: { b: PageBlock; num?: string; place
   );
 }
 
-export function PageBlockView({ b, p, num, editing, websiteFocus = null }: { b: PageBlock } & Ctx) {
+export function PageBlockView({ b, p, num, editing, websiteFocus = null, eager = false }: { b: PageBlock } & Ctx) {
   const mobile = b.mobile ?? "stack";
   // The website block runs its own scroll sequence, so it never gets the page's reveal animation.
   const rv = b.motion !== "none" && b.type !== "title" && b.type !== "facts" && b.type !== "website";
@@ -321,7 +332,7 @@ export function PageBlockView({ b, p, num, editing, websiteFocus = null }: { b: 
           {cells.map((c, i) =>
             fit && cellKind(c) === "empty" ? null : (
               // In a "same height" or "fit to shapes" row nothing is pushed down, so every picture really shares the height.
-              <Cell key={i} c={(same || fit) && c.drop ? { ...c, drop: undefined } : c} fallback={b.ratio} style={cellStyle(c, i)} stretch={same && media(c) && i !== anchor} slot={slot(i)} autoplay={b.autoplay} p={p} />
+              <Cell key={i} c={(same || fit) && c.drop ? { ...c, drop: undefined } : c} fallback={b.ratio} style={cellStyle(c, i)} stretch={same && media(c) && i !== anchor} slot={slot(i)} autoplay={b.autoplay} p={p} eager={eager} />
             ),
           )}
         </div>
@@ -344,7 +355,7 @@ export function PageBlockView({ b, p, num, editing, websiteFocus = null }: { b: 
       const span = Math.min(8, Math.max(3, b.span ?? 5));
       const left = b.side !== "right";
       const h = b.heading?.trim() ? <p className="t-meta wk-nm wk-y">{num ? `${num} — ` : ""}{b.heading.trim()}</p> : null;
-      const pic = <Cell c={c} fallback={b.ratio} style={col(left ? `1 / span ${span}` : `${13 - span} / span ${span}`)} slot={slot(0)} p={p} />;
+      const pic = <Cell c={c} fallback={b.ratio} style={col(left ? `1 / span ${span}` : `${13 - span} / span ${span}`)} slot={slot(0)} p={p} eager={eager} />;
       return wrap(
         <div className="wk-bk-c">
           <div className="wk-g12" style={{ alignItems: ALIGN[b.align ?? "start"] }}>
@@ -376,7 +387,7 @@ export function PageBlockView({ b, p, num, editing, websiteFocus = null }: { b: 
             {items.map((c, i) => {
               const d = dims[i] as { width?: number; height?: number };
               const r = c.ratio && c.ratio !== "auto" ? c.ratio : d.width && d.height ? "auto" : cellKind(c) === "video" ? "16:9" : "4:3";
-              return <Cell key={i} c={{ ...c, ratio: r }} fallback="auto" style={col(spans[i])} slot={slot(`g${b.items.indexOf(c)}`)} autoplay={b.autoplay} p={p} />;
+              return <Cell key={i} c={{ ...c, ratio: r }} fallback="auto" style={col(spans[i])} slot={slot(`g${b.items.indexOf(c)}`)} autoplay={b.autoplay} p={p} eager={eager} />;
             })}
           </div>
           {b.caption?.trim() && <p className="t-meta wk-nm s wk-row-cap">{b.caption}</p>}

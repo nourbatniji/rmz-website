@@ -70,6 +70,20 @@ export async function uploadFile(file: File, onProgress?: (pct: number) => void)
   });
 }
 
+/**
+ * Upload a derived file (a smaller copy of a picture already in the library) straight to Blob, WITHOUT adding it to the media library: the copies belong
+ * to their original and are listed with it (e.g. a hero sequence's `sizes`), so the library is not flooded with them. Returns the public URL.
+ */
+export async function uploadDerived(file: File, name: string): Promise<string> {
+  const safe = name.replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+/, "") || "file";
+  try {
+    const blob = await upload(`media/${safe}`, file, { access: "public", handleUploadUrl: "/api/media/upload", contentType: file.type });
+    return blob.url;
+  } catch (e) {
+    throw new Error(e instanceof Error && e.message ? `Upload failed: ${e.message}` : "Upload failed. Check BLOB_READ_WRITE_TOKEN and try again.");
+  }
+}
+
 /** Natural filename sort so frame-2 comes before frame-10. */
 export function naturalSort(files: File[]): File[] {
   return [...files].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }));

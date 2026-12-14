@@ -51,7 +51,10 @@ export const imageRefSchema: z.ZodType<ImageRef> = z.object({
 });
 
 export const sequenceRefSchema: z.ZodType<SequenceRef> = z.union([
-  z.object({ frames: z.array(mediaUrl).min(1, "Add at least one frame") }),
+  z.object({
+    frames: z.array(mediaUrl).min(1, "Add at least one frame"),
+    sizes: z.array(z.object({ width: z.number().int().positive(), frames: z.array(mediaUrl).min(1) })).optional(),
+  }),
   z.object({
     pattern: z.string().refine((v) => v.includes("{n}"), "Pattern must contain {n}"),
     frameCount: z.number().int().positive(),
@@ -84,6 +87,7 @@ export const heroSchema: z.ZodType<HeroContent> = z.object({
         description: required("Description"),
         poster: imageRefSchema.nullable(),
         sequence: sequenceRefSchema.nullable(),
+        posterSizes: z.array(z.object({ width: z.number().int().positive(), src: mediaUrl, from: z.string().optional() })).optional(),
         phraseLead: text.optional(),
         phraseEmphasis: text.optional(),
       }),

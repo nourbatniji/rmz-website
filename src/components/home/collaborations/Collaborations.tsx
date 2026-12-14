@@ -1,11 +1,12 @@
 "use client";
 
+import { moveLayer } from "@/lib/motion-hint";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CollaborationsContent } from "@/content/collab-types";
 import { CollabRows } from "./CollabRows";
 import { computeLayout, fitScale, packRows, type LayoutMode, type Pt } from "./layout";
 import { aspectOf, clamp, MagnetFace, Mark, useMedia } from "./shared";
-import "./collaborations.css";
 
 /**
  * COLLABORATIONS — magnetic logos (approved prototype, now content-driven).
@@ -83,9 +84,7 @@ function CollabField({ content, anchorId }: { content: CollaborationsContent; an
   useEffect(() => {
     const el = field.current;
     if (!el) return;
-    const read = () => setWidth(Math.round(el.getBoundingClientRect().width));
-    read();
-    const ro = new ResizeObserver(read);
+    const ro = new ResizeObserver(([entry]) => setWidth(Math.round(entry.contentRect.width)));
     ro.observe(el);
     return () => ro.disconnect();
   }, [n]);
@@ -260,7 +259,7 @@ function CollabField({ content, anchorId }: { content: CollaborationsContent; an
         }
         if (Math.abs(S.dx[i]) + Math.abs(S.dy[i]) + Math.abs(S.rot[i]) > 0.04) busy = true;
         const el = itemEls[i];
-        if (el) el.style.transform = `translate(-50%, -50%) translate3d(${ax.toFixed(2)}px, ${ay.toFixed(2)}px, 0) rotate(${rot.toFixed(2)}deg) scale(${sc.toFixed(3)})`;
+        if (el) moveLayer(el, `translate(-50%, -50%) translate3d(${ax.toFixed(2)}px, ${ay.toFixed(2)}px, 0) rotate(${rot.toFixed(2)}deg) scale(${sc.toFixed(3)})`);
         // a short, faint connector only once the pull is meaningful; it ends on the visible edges of the square and of the logo
         const ln = lineEls[i];
         if (ln) {
@@ -275,7 +274,7 @@ function CollabField({ content, anchorId }: { content: CollaborationsContent; an
           }
         }
       }
-      magEl.style.transform = `translate3d(${S.mx.toFixed(2)}px, ${S.my.toFixed(2)}px, 0)`;
+      moveLayer(magEl, `translate3d(${S.mx.toFixed(2)}px, ${S.my.toFixed(2)}px, 0)`);
       if (!busy) {
         for (let i = 0; i < n; i++) { const el = itemEls[i]; if (el) el.style.transform = "translate(-50%, -50%)"; const ln = lineEls[i]; if (ln) ln.style.opacity = "0"; S.dx[i] = S.dy[i] = S.rot[i] = 0; }
         S.mx = S.tx; S.my = S.ty; magEl.style.transform = S.tx || S.ty ? `translate3d(${S.mx}px, ${S.my}px, 0)` : ""; S.last = 0; return;

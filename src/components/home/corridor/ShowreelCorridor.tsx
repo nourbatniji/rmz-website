@@ -1,10 +1,14 @@
 "use client";
 
-import "./corridor.css";
+import { moveLayer } from "@/lib/motion-hint";
+
+// styles: home-sections.css (bundled for the homepage; see that file)
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { loaderGate } from "@/components/brand/page-loader/loader-gate";
 import type { CorridorContent } from "@/content/types";
+import { versionedMedia } from "@/lib/media/versioned";
 import { useMedia, useTabHidden } from "@/lib/use-media";
+import { frameScrollY } from "@/lib/scroll-y";
 
 /**
  * ShowreelCorridor — a three-wall video corridor. The SAME video is the surface of the front wall and of both side walls.
@@ -20,7 +24,9 @@ import { useMedia, useTabHidden } from "@/lib/use-media";
  *    camera's end translation is derived from it, so the front video grows smoothly and is never resized to make room.
  *  • Reduced motion: no pin, no camera movement, no autoplay — the completed composition is shown directly.
  *  • No video: poster (or a labelled placeholder) on all three walls, no controls, no duration.
- * The frame loop and observers run only while the section is near the viewport.
+ * Work only happens while it is needed: the video element is created when the section is half a screen away (metadata only), it buffers and plays only
+ * while the section is actually on screen, and the frame loop runs only while the camera is moving or a new video frame has arrived (requestVideoFrameCallback);
+ * an idle corridor costs nothing. The canvases are sized to what they show (≤ 1440 × 600), and nothing in the loop reads layout.
  */
 
 const WALL_W = 1680; // front/side wall width in scene units (2.4 : 1 with WALL_H)
@@ -34,6 +40,9 @@ const MOBILE_QUERY = "(max-width: 1023px)"; // phones and tablets use the stacke
 // Scroll timeline in px: approach, then the stationary text reveal, then a readable hold (then release).
 const DESKTOP = { approach: 1600, reveal: 450 };
 const MOBILE = { approach: 2500, reveal: 400 };
+// Canvas backing stores: the front wall is never shown larger than ~1440 × 600 CSS px; the side walls are seen edge-on.
+const FRONT_PX = { w: 1440, h: 600 };
+const SIDE_PX = { w: 720, h: 300 };
 
 const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const smooth = (x: number) => {
@@ -65,8 +74,10 @@ export function ShowreelCorridor({ content }: { content: CorridorContent }) {
   useEffect(() => {
     const el = rootRef.current;
     if (!el) return;
-    const far = new IntersectionObserver(([e]) => e.isIntersecting && setNear(true), { rootMargin: "100% 0px" });
-    const io = new IntersectionObserver(([e]) => setInView(e.isIntersecting), { rootMargin: "20% 0px" });
+    // near: half a screen away → create the video element (metadata only); in view: actually on screen → buffer, play and run the frame loop
+    const far = new IntersectionObserver(([e]) => e.isIntersecting && setNear(true), { rootMargin: "50% 0px" });
+    // (a box that only touches the viewport's edge counts as intersecting: the section starts exactly at the fold, so require 2 px of it on screen)
+    const io = new IntersectionObserver(([e]) => setInView(e.isIntersecting), { rootMargin: "-2px 0px" });
     far.observe(el);
     io.observe(el);
     return () => {
@@ -117,32 +128,38 @@ export function ShowreelCorridor({ content }: { content: CorridorContent }) {
     dirty.current = true;
   }, [hasVideo]);
 
-  // Engine: scroll-linked camera + one painting pass for all walls. Runs only while the section is in view.
+  // Engine: scroll-linked camera + one painting pass for all walls. Runs only while the section is in view, and only does work when something changed.
   useEffect(() => {
     const root = rootRef.current;
     if (!root || !inView) return;
     const q = (s: string) => root.querySelector<HTMLElement>(s);
-    const qa = (s: string) => [...root.querySelectorAll<HTMLCanvasElement>(s)];
     const mq = window.matchMedia(MOBILE_QUERY);
     let raf = 0;
+    let vfc = 0;
     let cp = reduced ? 1 : cpRef.current;
-    let lastT = -1;
     let hh = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--header-h")) || 92;
 
-    // ── painting: one source, every wall, same tick ──
+    // ── painting: one source, every wall, same tick. Canvases and their contexts are looked up once. ──
+    const front = root.querySelector<HTMLCanvasElement>("canvas[data-vs='front']");
+    const sides = [...root.querySelectorAll<HTMLCanvasElement>("canvas[data-vs='left'], canvas[data-vs='right']")];
+    const fctx = front?.getContext("2d") ?? null;
+    const sctx = sides.map((c) => c.getContext("2d"));
     let poster: HTMLImageElement | null = null;
     if (content.poster) {
       poster = new Image();
-      poster.onload = () => (dirty.current = true);
-      poster.src = content.poster.src;
+      poster.decoding = "async";
+      poster.onload = () => {
+        const done = () => { dirty.current = true; wake(); };
+        poster!.decode().then(done, done);
+      };
+      poster.src = versionedMedia(content.poster.src);
     }
     document.fonts?.ready.then(() => {
       dirty.current = true;
       onResizeRef.current?.();
     });
-    const family = () => getComputedStyle(root).fontFamily;
+    const family = getComputedStyle(root).fontFamily;
     const drawPlaceholder = (g: CanvasRenderingContext2D, W: number, H: number) => {
-      const f = family();
       const gr = g.createLinearGradient(0, 0, W, H);
       gr.addColorStop(0, "#1d1b18");
       gr.addColorStop(1, "#0F0F0E");
@@ -164,18 +181,19 @@ export function ShowreelCorridor({ content }: { content: CorridorContent }) {
       g.fillStyle = "#0F0F0E";
       g.fillRect(W / 2 - H * 0.62, H / 2 - H * 0.2, H * 1.24, H * 0.4);
       g.fillStyle = "#F3E8CC";
-      g.font = `900 ${H * 0.17}px ${f}`;
+      g.font = `900 ${H * 0.17}px ${family}`;
       g.fillText("SHOWREEL", W / 2, H / 2 - H * 0.045);
       g.fillStyle = "#FFCA26";
-      g.font = `600 ${H * 0.055}px ${f}`;
+      g.font = `600 ${H * 0.055}px ${family}`;
       g.fillText("2.4:1 VIDEO PLACEHOLDER", W / 2, H / 2 + H * 0.09);
     };
-    const drawSurface = (c: HTMLCanvasElement) => {
-      const g = c.getContext("2d");
-      if (!g) return;
+    const paint = () => {
+      // Read the video ONCE per tick (front wall); the side walls copy that exact bitmap. drawImage(video) can pick up a newer
+      // decoded frame between calls, so painting each wall from the video separately could leave one wall a frame ahead.
+      if (!front || !fctx) return;
       const v = videoRef.current;
-      const W = c.width;
-      const H = c.height;
+      const W = front.width;
+      const H = front.height;
       const vr = !!v && v.readyState >= 2 && v.videoWidth > 0;
       const pr = !!poster && poster.complete && poster.naturalWidth > 0;
       if (vr || pr) {
@@ -183,16 +201,9 @@ export function ShowreelCorridor({ content }: { content: CorridorContent }) {
         const sw = vr ? v!.videoWidth : poster!.naturalWidth;
         const sh = vr ? v!.videoHeight : poster!.naturalHeight;
         const k = Math.max(W / sw, H / sh); // cover: fills the wall exactly at 2.4 : 1, never stretches, never letterboxes
-        g.drawImage(src, (W - sw * k) / 2, (H - sh * k) / 2, sw * k, sh * k);
-      } else drawPlaceholder(g, W, H);
-    };
-    const paint = () => {
-      // Read the video ONCE per tick (front wall); the side walls copy that exact bitmap. drawImage(video) can pick up a newer
-      // decoded frame between calls, so painting each wall from the video separately could leave one wall a frame ahead.
-      const front = q("canvas[data-vs='front']") as HTMLCanvasElement | null;
-      if (!front) return;
-      drawSurface(front);
-      for (const c of qa("canvas[data-vs='left'], canvas[data-vs='right']")) c.getContext("2d")?.drawImage(front, 0, 0, c.width, c.height);
+        fctx.drawImage(src, (W - sw * k) / 2, (H - sh * k) / 2, sw * k, sh * k);
+      } else drawPlaceholder(fctx, W, H);
+      sides.forEach((c, i) => sctx[i]?.drawImage(front, 0, 0, c.width, c.height));
     };
 
     // ── final composition, solved in layout BEFORE any approach ──
@@ -207,27 +218,31 @@ export function ShowreelCorridor({ content }: { content: CorridorContent }) {
     const apEl = q("[data-ap]");
     let endT = 1250;
     let endDy = 0;
+    let trackTop = 0; // the track's top in page coordinates (measured on layout, so the loop never has to read layout)
     const layout = () => {
       if (!pinEl || !fitEl || !ahEl || !apEl || !pinEl.clientWidth) return;
+      // reads first …
       const w = pinEl.clientWidth;
       const h = pinEl.clientHeight;
+      if (trackEl) trackTop = trackEl.getBoundingClientRect().top + window.scrollY;
       const mobile = mq.matches;
       // Stage scale: desktop fits the 1440 × 1000 stage; mobile starts with the far wall ≈ 62 % of the screen width.
       const s = mobile ? Math.min(1, h / 1000, (0.62 * w) / (WALL_W * 0.4)) : Math.min(1, w / 1440, h / 1000);
       const top = Math.max(0, (h - 1000 * s) / 2);
-      fitEl.style.transform = `scale(${s})`;
-      fitEl.style.top = `${top}px`;
       // Arrival stack: headline · front video (2.4 : 1, borderless, as wide as fits) · paragraph.
       const pad = clamp(w * 0.05, 16, 64);
       const padT = Math.round(clamp(h * 0.03, 12, 28));
       const padB = Math.round(clamp(h * 0.07, 56, 76)); // clear of the controls row
       const gap = Math.round(clamp(h * 0.03, 12, 30));
+      // Text sizes depend on the pin. ResizeObserver measures their final wrapping in a separate pass.
+      const hH = ahEl.offsetHeight;
+      const hP = apEl.offsetHeight;
+      fitEl.style.transform = `scale(${s})`;
+      fitEl.style.top = `${top}px`;
       ahEl.style.fontSize = `${Math.round(Math.min(clamp(h * 0.085, 28, 76), w * 0.1))}px`;
       ahEl.style.width = `${Math.min(1100, w - 2 * pad)}px`;
       apEl.style.fontSize = `${Math.round(clamp(h * 0.02, 14, 18))}px`;
       apEl.style.width = `${Math.min(640, w - 2 * pad)}px`;
-      const hH = ahEl.offsetHeight;
-      const hP = apEl.offsetHeight;
       const availH = h - padT - padB - hH - hP - 2 * gap;
       const Wt = Math.max(240, Math.min(w, availH * WALL_RATIO));
       const Ht = Wt / WALL_RATIO;
@@ -247,7 +262,7 @@ export function ShowreelCorridor({ content }: { content: CorridorContent }) {
       el.style.transform = `translateY(${((1 - e) * dist).toFixed(1)}px)`;
     };
     const apply = (p: number, r: number) => {
-      if (sceneEl) sceneEl.style.transform = `translate3d(0,${(endDy * p).toFixed(2)}px,${(endT * p).toFixed(1)}px)`;
+      if (sceneEl) moveLayer(sceneEl, `translate3d(0,${(endDy * p).toFixed(2)}px,${(endT * p).toFixed(1)}px)`);
       const out = 1 - smooth((p - 0.55) / 0.3); // approach copy leaves before arrival → never two headlines
       if (leadEl) leadEl.style.opacity = String(out);
       if (kickEl) kickEl.style.opacity = String(out);
@@ -261,16 +276,15 @@ export function ShowreelCorridor({ content }: { content: CorridorContent }) {
     let lastP = -1;
     let lastR = -1;
     let rr = reduced ? 1 : rrRef.current;
-    const tick = () => {
-      raf = requestAnimationFrame(tick);
+    const targets = () => {
       const T = mq.matches ? MOBILE : DESKTOP;
-      let tp = 1;
-      let tr = 1;
-      if (!reduced && trackEl) {
-        const off = Math.max(0, hh - trackEl.getBoundingClientRect().top);
-        tp = clamp(off / T.approach);
-        tr = clamp((off - T.approach) / T.reveal);
-      }
+      if (reduced || !trackEl) return { tp: 1, tr: 1 };
+      const off = Math.max(0, hh - (trackTop - frameScrollY())); // shared per-frame read (lib/scroll-y): no second layout after other effects wrote
+      return { tp: clamp(off / T.approach), tr: clamp((off - T.approach) / T.reveal) };
+    };
+    const tick = () => {
+      raf = 0;
+      const { tp, tr } = targets();
       if (reduced) {
         cp = tp;
         rr = tr;
@@ -285,20 +299,40 @@ export function ShowreelCorridor({ content }: { content: CorridorContent }) {
         lastP = cp;
         lastR = rr;
       }
-      const v = videoRef.current;
-      const t = v ? v.currentTime : -1;
-      if (t !== lastT || dirty.current) {
-        lastT = t;
+      if (dirty.current) {
         paint();
         dirty.current = false;
       }
+      // keep ticking only while the camera is still easing towards the scroll position (or a video without frame callbacks is playing)
+      const v = videoRef.current;
+      const polling = !!v && !v.paused && !("requestVideoFrameCallback" in v);
+      if (cp !== tp || rr !== tr || polling) {
+        if (polling) dirty.current = true;
+        raf = requestAnimationFrame(tick);
+      }
     };
+    const wake = () => {
+      if (!raf) raf = requestAnimationFrame(tick);
+    };
+    // New video frames: painted exactly when the decoder has one (no repaint of an unchanged frame, no frame skipped).
+    const v = videoRef.current;
+    const onFrame = () => {
+      dirty.current = true;
+      wake();
+      if (v) vfc = (v as HTMLVideoElement & { requestVideoFrameCallback: (cb: () => void) => number }).requestVideoFrameCallback(onFrame);
+    };
+    if (v && "requestVideoFrameCallback" in v) onFrame();
+    const onVideo = () => { dirty.current = true; wake(); };
+    v?.addEventListener("play", onVideo);
+    v?.addEventListener("seeked", onVideo);
+    v?.addEventListener("loadeddata", onVideo);
 
     const onResize = () => {
       hh = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--header-h")) || 92;
       layout();
       lastP = -1;
       dirty.current = true;
+      wake();
     };
     onResizeRef.current = onResize;
     const ro = new ResizeObserver(onResize);
@@ -306,17 +340,22 @@ export function ShowreelCorridor({ content }: { content: CorridorContent }) {
     // The composition depends on the arrival text's measured height: re-solve when fonts/wrapping change it.
     for (const el of [ahEl, apEl]) if (el) ro.observe(el);
     mq.addEventListener("change", onResize);
+    window.addEventListener("scroll", wake, { passive: true });
     onResize();
-    raf = requestAnimationFrame(tick);
     return () => {
       cpRef.current = cp;
       rrRef.current = rr;
       onResizeRef.current = null;
       cancelAnimationFrame(raf);
+      if (v && vfc && "cancelVideoFrameCallback" in v) (v as HTMLVideoElement & { cancelVideoFrameCallback: (id: number) => void }).cancelVideoFrameCallback(vfc);
+      v?.removeEventListener("play", onVideo);
+      v?.removeEventListener("seeked", onVideo);
+      v?.removeEventListener("loadeddata", onVideo);
+      window.removeEventListener("scroll", wake);
       ro.disconnect();
       mq.removeEventListener("change", onResize);
     };
-  }, [inView, reduced, content]);
+  }, [inView, reduced, content, near]);
 
   const togglePlay = () => setUserPaused(!paused);
   const isPlaying = playing && !paused;
@@ -324,7 +363,8 @@ export function ShowreelCorridor({ content }: { content: CorridorContent }) {
   return (
     <section ref={rootRef} id="showreel" aria-label={`${content.headline.lead} ${content.headline.emphasis}`} className={`cor-root ${reduced ? "cor-static" : ""}`}>
       {near && content.video && (
-        <video ref={videoRef} className="cor-vid" src={content.video.src} muted loop playsInline preload="auto" aria-hidden="true" tabIndex={-1} />
+        // metadata only until the section is on screen; then it buffers and plays
+        <video ref={videoRef} className="cor-vid" src={versionedMedia(content.video.src)} muted loop playsInline preload={inView ? "auto" : "metadata"} aria-hidden="true" tabIndex={-1} />
       )}
       <div data-track="" className="cor-track">
         <div data-pin="" className="cor-pin">
@@ -333,14 +373,14 @@ export function ShowreelCorridor({ content }: { content: CorridorContent }) {
               <div data-scene="" className="cor-scene">
                 {/* Front wall, left wall, right wall: the SAME video on each, un-mirrored. */}
                 <div className="cor-wall cor-front">
-                  <canvas data-vs="front" width={2400} height={1000} />
+                  <canvas data-vs="front" width={FRONT_PX.w} height={FRONT_PX.h} />
                 </div>
                 <div className="cor-wall cor-wl">
-                  <canvas data-vs="left" width={1200} height={500} />
+                  <canvas data-vs="left" width={SIDE_PX.w} height={SIDE_PX.h} />
                   <div className="cor-shade" />
                 </div>
                 <div className="cor-wall cor-wr">
-                  <canvas data-vs="right" width={1200} height={500} />
+                  <canvas data-vs="right" width={SIDE_PX.w} height={SIDE_PX.h} />
                   <div className="cor-shade" />
                 </div>
               </div>

@@ -115,7 +115,7 @@ export function WorldScene({ cfg, pose, urgent, soon = [], deliberate = false }:
   useEffect(() => {
     const el = host.current?.closest("section") ?? host.current;
     if (!el) return;
-    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setNear(true); io.disconnect(); } }, { rootMargin: "250% 0px" });
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setNear(true); io.disconnect(); } }, { rootMargin: "50% 0px" }); // half a screen ahead: the service artboards are not fetched while the visitor is still far above
     io.observe(el);
     return () => io.disconnect();
   }, []);

@@ -1,32 +1,51 @@
-import type { SequenceRef } from "@/content/types";
+import type { HeroBanner, SequenceRef } from "@/content/types";
 
 export function sequenceLength(seq: SequenceRef): number {
   return "frames" in seq ? seq.frames.length : seq.frameCount;
 }
 
-export function frameUrl(seq: SequenceRef, i: number): string {
-  if ("frames" in seq) return seq.frames[i];
-  return seq.pattern.replace("{n}", String(seq.startAt + i).padStart(seq.digits, "0"));
+/**
+ * The frame list to load for a wall `width` device pixels wide: the smallest saved size (see SequenceField: 960 / 1600 px copies made at upload) that is at
+ * least that wide, else the original frames. A size with a different frame count is ignored. `width` 0 = the original frames.
+ */
+export function framesFor(seq: SequenceRef, width: number): string[] | null {
+  if (!("frames" in seq)) return null;
+  if (width > 0 && seq.sizes?.length) {
+    const fit = seq.sizes.filter((s) => s.width >= width && s.frames.length === seq.frames.length).sort((a, b) => a.width - b.width)[0];
+    if (fit) return fit.frames;
+  }
+  return seq.frames;
 }
 
-/** A small shared budget of downloads for the banners that are NOT on the wall (so three stores never add up to nine requests in flight). */
-export class SharedSlots {
-  private n = 0;
-  private waiters = new Set<() => void>();
-  constructor(private max: number) {}
-  tryAcquire(): boolean {
-    if (this.n >= this.max) return false;
-    this.n++;
-    return true;
+export function frameUrl(seq: SequenceRef, i: number, width = 0): string {
+  const list = framesFor(seq, width);
+  if (list) return list[i];
+  const p = seq as Extract<SequenceRef, { pattern: string }>;
+  return p.pattern.replace("{n}", String(p.startAt + i).padStart(p.digits, "0"));
+}
+
+/**
+ * True when the browser may hand this picture to WebGL: this site's own files, and the Vercel Blob stores (they answer every GET with
+ * Access-Control-Allow-Origin: *). Pictures on any other host keep the 2D renderer, which can draw them without CORS.
+ */
+export function corsReady(url: string): boolean {
+  if (!url) return true;
+  try {
+    const u = new URL(url, window.location.href);
+    return u.origin === window.location.origin || u.hostname.endsWith(".public.blob.vercel-storage.com");
+  } catch {
+    return false;
   }
-  release() {
-    this.n--;
-    this.waiters.forEach((w) => w());
+}
+
+/** The poster file for a wall `width` device pixels wide: the smallest saved size at least that wide, else the original. */
+export function pickPoster(b: HeroBanner, width: number): string {
+  const src = b.poster?.src ?? "";
+  if (width > 0 && b.posterSizes?.length) {
+    const fit = b.posterSizes.filter((s) => s.width >= width && (!s.from || s.from === src)).sort((a, c) => a.width - c.width)[0];
+    if (fit) return fit.src;
   }
-  onFree(w: () => void): () => void {
-    this.waiters.add(w);
-    return () => this.waiters.delete(w);
-  }
+  return src;
 }
 
 type Options = {
@@ -37,10 +56,8 @@ type Options = {
   keyEvery: number;
   /** Frames loaded around the current one. */
   window: number;
-  /** Do not fetch anything until `start()` (a banner that is not on the wall yet). */
-  defer?: boolean;
-  /** Shared budget used while this store is not the primary one (the banner on the wall is never limited by it). */
-  slots?: SharedSlots;
+  /** Device-pixel width of the wall: picks the smallest saved frame size that covers it. */
+  width?: number;
 };
 
 /** Sequences up to this many frames are loaded completely in the background (nearest frames first). */
@@ -63,16 +80,10 @@ export class FrameStore {
   private dir = 1;
   private disposed = false;
   private all = false;
-  private started = true;
-  /** Held while the hero is offscreen: nothing new is scheduled (requests already in flight finish, none is cancelled). */
-  private held = false;
-  private primary = true;
-  private unsub: (() => void) | null = null;
+  private enabled = false;
   /** The frames around the current one (needed soon: high fetch priority); keyframes and far frames are background (low). */
   private near = new Set<number>();
   private opts: Options;
-  /** Called when the staged loading has nothing left to fetch (used to warm the next banner one after another). */
-  onIdle: (() => void) | null = null;
   readonly count: number;
 
   constructor(
@@ -81,8 +92,6 @@ export class FrameStore {
     opts: Partial<Options> = {},
   ) {
     this.opts = { ...DEFAULTS, ...opts };
-    this.started = !this.opts.defer;
-    this.unsub = this.opts.slots?.onFree(() => this.pump()) ?? null;
     this.count = sequenceLength(seq);
     // A short sequence is small enough to keep entirely: load every frame in the background and never evict.
     this.all = this.count <= SMALL_SEQUENCE;
@@ -118,19 +127,15 @@ export class FrameStore {
     this.cur = i;
     if (dir) this.dir = dir > 0 ? 1 : -1;
     const n = this.count;
-    // A banner that is not on the wall keeps only frame 0 and its keyframes (a handful of decoded frames); the banner on the wall also gets the window around the
-    // current frame. Together with trim() this bounds the decoded frames of ALL banners, not just of each.
-    const background = !this.primary && !!this.opts.slots;
-    const wanted: number[] = background ? [0] : [i];
-    if (!background) {
-      for (let d = 1; d <= this.opts.window; d++) {
-        wanted.push(i + this.dir * d, i - this.dir * Math.ceil(d / 2));
-      }
+    if (!this.enabled || this.disposed) return;
+    const wanted = [i];
+    for (let d = 1; d <= this.opts.window; d++) {
+      wanted.push(i + this.dir * d, i - this.dir * Math.ceil(d / 2));
     }
     for (let k = 0; k < n; k += this.opts.keyEvery) wanted.push(k);
     wanted.push(n - 1);
-    if (this.all && !background) for (let d = 1; d < n; d++) wanted.push(i + d, i - d); // then everything else, nearest first
-    this.near = background ? new Set() : new Set(wanted.slice(0, 1 + 2 * this.opts.window));
+    if (this.all) for (let d = 1; d < n; d++) wanted.push(i + d, i - d); // then everything else, nearest first
+    this.near = new Set(wanted.slice(0, 1 + 2 * this.opts.window));
     this.queue = wanted.filter((k) => k >= 0 && k < n && !this.imgs.has(k) && !this.pending.has(k));
     this.pump();
   }
@@ -142,49 +147,33 @@ export class FrameStore {
     }
   }
 
-  /** Begin the staged loading of a deferred store (idempotent). */
-  start() {
-    if (this.started || this.disposed) return;
-    this.started = true;
-    this.focus(this.cur, 0);
-  }
-
-  /** The banner on the wall loads with its own concurrency; the others only through the shared budget. */
-  setPrimary(v: boolean) {
-    if (this.primary === v) return;
-    this.primary = v;
-    if (this.started && !this.disposed) this.focus(this.cur, 0);
-  }
-
-  /** Pause/resume scheduling of new downloads (the hero going off/on screen). In-flight requests are never cancelled. */
-  hold(v: boolean) {
-    if (this.held === v) return;
-    this.held = v;
-    if (!v) this.pump();
+  /** Only the selected, visible banner can schedule frames. Let already issued requests finish. */
+  setEnabled(enabled: boolean, frame: number) {
+    if (this.enabled === enabled) return;
+    this.enabled = enabled;
+    this.queue = [];
+    if (enabled) this.focus(frame, 0);
   }
 
   private pump() {
-    if (!this.started || this.held) return;
-    while (!this.disposed && this.active < this.opts.concurrency && this.queue.length) {
-      const viaSlots = !this.primary && !!this.opts.slots;
-      if (viaSlots && !this.opts.slots!.tryAcquire()) break;
+    while (this.enabled && !this.disposed && this.active < this.opts.concurrency && this.queue.length) {
       const k = this.queue.shift()!;
-      if (this.imgs.has(k) || this.pending.has(k) || this.failed.has(k)) { if (viaSlots) this.opts.slots!.release(); continue; }
-      this.load(k, viaSlots);
+      if (this.imgs.has(k) || this.pending.has(k) || this.failed.has(k)) continue;
+      this.load(k);
     }
-    if (this.active === 0 && !this.queue.length) this.onIdle?.();
   }
 
-  private load(k: number, viaSlots = false) {
+  private load(k: number) {
     this.pending.add(k);
     this.active++;
     const im = new Image();
     im.decoding = "async";
+    const url = frameUrl(this.seq, k, this.opts.width ?? 0);
+    if (corsReady(url)) im.crossOrigin = "anonymous"; // CORS where the host allows it: the WebGL renderer can read the picture, the 2D one does not mind
     im.fetchPriority = this.near.has(k) ? "high" : "low";
     const done = (ok: boolean) => {
       this.pending.delete(k);
       this.active--;
-      if (viaSlots) this.opts.slots!.release();
       if (this.disposed) return;
       if (ok) {
         this.imgs.set(k, im);
@@ -196,9 +185,10 @@ export class FrameStore {
       this.pump();
       if (!ok) this.onChange(); // lets the engine re-check `usable` and fall back to the poster
     };
+    // decoded off the main thread before the frame is used: drawing an undecoded picture would decode it synchronously on the main thread
     im.onload = () => (im.decode ? im.decode().then(() => done(true), () => done(true)) : done(true));
     im.onerror = () => done(false);
-    im.src = frameUrl(this.seq, k);
+    im.src = url;
   }
 
   private evict() {
@@ -220,7 +210,6 @@ export class FrameStore {
 
   dispose() {
     this.disposed = true;
-    this.unsub?.();
     this.imgs.clear();
     this.queue = [];
   }

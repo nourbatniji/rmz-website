@@ -40,6 +40,8 @@ export function ProjectCase({ project: p, prev, next, contact, editing, websiteF
   // Either keeps its own shape, so the whole picture shows (NextCover measures pictures saved without a size).
   const nextPic = next.nextImage?.src ? next.nextImage : next.image;
   const nr = nextPic?.width && nextPic?.height ? nextPic.width / nextPic.height : null;
+  // Only the first block that shows pictures or video stills loads them at once (high priority); every later picture loads as the visitor nears it.
+  const firstMedia = blocks.findIndex((b) => /"(src|poster)":"[^"]+"/.test(JSON.stringify(b)));
 
   return (
     <div className="wk">
@@ -51,8 +53,8 @@ export function ProjectCase({ project: p, prev, next, contact, editing, websiteF
           {!hasTitle && <h1 className="wk-vh">{p.name}</h1>}
         </section>
 
-        {blocks.map((b) => (
-          <PageBlockView key={b.id} b={b} p={p} num={nums.get(b.id)} editing={editing} websiteFocus={websiteFocus} />
+        {blocks.map((b, i) => (
+          <PageBlockView key={b.id} b={b} p={p} num={nums.get(b.id)} editing={editing} websiteFocus={websiteFocus} eager={i === firstMedia} />
         ))}
 
         <section className="wk-px wk-end">

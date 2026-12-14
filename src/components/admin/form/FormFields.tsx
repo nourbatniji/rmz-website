@@ -166,7 +166,18 @@ function FieldBody({ field, value, onChange, path, errors }: { field: Field; val
     case "video":
       return <VideoField label={field.label} help={field.help} error={error} value={(v as Obj | null | undefined) ?? null} onChange={set} />;
     case "sequence":
-      return <SequenceField label={field.label} help={field.help} error={error} value={(v as Obj | null | undefined) ?? null} onChange={set} />;
+      return (
+        <SequenceField
+          label={field.label}
+          help={field.help}
+          error={error}
+          value={(v as Obj | null | undefined) ?? null}
+          onChange={set}
+          poster={(value.poster as Obj | null | undefined) ?? null}
+          posterCopies={Array.isArray(value.posterSizes) ? (value.posterSizes as { width: number; src: string; from?: string }[]) : null}
+          onChangeWithPoster={(nv, ps) => onChange({ ...value, [name as string]: nv, ...(ps ? { posterSizes: ps } : {}) })}
+        />
+      );
     case "strings": {
       const items = Array.isArray(v) ? (v as string[]) : [];
       const canAdd = !field.fixed && items.length < (field.max ?? 99);

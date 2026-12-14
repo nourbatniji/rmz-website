@@ -1,3 +1,4 @@
+import { scrollMoved } from "./scroll-y";
 /**
  * One gesture = one step for pinned, scroll-linked sections (touch swipe + settle). Wheel input uses `useWheelSteps` (src/lib/use-wheel-steps.ts).
  *
@@ -28,9 +29,11 @@ type Opts = {
   index: () => number;
   /** absolute scrollY at which item i is fully shown */
   target: (i: number) => number;
+  /** The section's element: the touch/scroll listeners (touchmove can cancel scrolling) are attached only while it intersects the viewport. */
+  area: Element | null;
 };
 
-export function attachStepScroll({ count, seated, index, target }: Opts): StepScroll {
+export function attachStepScroll({ count, seated, index, target, area }: Opts): StepScroll {
   let raf = 0, busyUntil = 0, to = -1, touching = false, st = 0;
   const cur = () => (performance.now() < busyUntil && to >= 0 ? to : index());
   const stop = () => { cancelAnimationFrame(raf); raf = 0; };
@@ -45,6 +48,7 @@ export function attachStepScroll({ count, seated, index, target }: Opts): StepSc
     const f = (now: number) => {
       const t = clamp((now - t0) / DUR, 0, 1);
       window.scrollTo(0, t < 1 ? y0 + (y1 - y0) * ease(t) : y1);
+      scrollMoved();
       if (t < 1) raf = requestAnimationFrame(f); else { raf = 0; busyUntil = 0; }
     };
     raf = requestAnimationFrame(f);
@@ -86,11 +90,31 @@ export function attachStepScroll({ count, seated, index, target }: Opts): StepSc
   };
   const onEnd = () => { touching = false; g = null; window.clearTimeout(st); st = window.setTimeout(settle, SETTLE_MS); };
 
-  window.addEventListener("scroll", onScroll, { passive: true });
-  window.addEventListener("touchstart", onStart, { passive: true });
-  window.addEventListener("touchmove", onMove, { passive: false });
-  window.addEventListener("touchend", onEnd, { passive: true });
-  window.addEventListener("touchcancel", onEnd, { passive: true });
+  // A non-passive touchmove listener on the window makes every touch scroll of the whole page wait for the main thread: listen only while the section intersects the viewport.
+  let on = false;
+  const listen = (v: boolean) => {
+    if (v === on) return;
+    on = v;
+    if (v) {
+      window.addEventListener("scroll", onScroll, { passive: true });
+      window.addEventListener("touchstart", onStart, { passive: true });
+      window.addEventListener("touchmove", onMove, { passive: false });
+      window.addEventListener("touchend", onEnd, { passive: true });
+      window.addEventListener("touchcancel", onEnd, { passive: true });
+    } else {
+      window.clearTimeout(st);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("touchstart", onStart);
+      window.removeEventListener("touchmove", onMove);
+      window.removeEventListener("touchend", onEnd);
+      window.removeEventListener("touchcancel", onEnd);
+      touching = false;
+      g = null;
+    }
+  };
+  const io = area ? new IntersectionObserver(([e]) => listen(e.isIntersecting && e.intersectionRatio > 0), { threshold: 0.000001 }) : null;
+  if (io && area) io.observe(area);
+
   return {
     goTo: glide,
     step,
@@ -99,11 +123,8 @@ export function attachStepScroll({ count, seated, index, target }: Opts): StepSc
     destroy() {
       stop();
       window.clearTimeout(st);
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("touchstart", onStart);
-      window.removeEventListener("touchmove", onMove);
-      window.removeEventListener("touchend", onEnd);
-      window.removeEventListener("touchcancel", onEnd);
+      io?.disconnect();
+      listen(false);
     },
   };
 }

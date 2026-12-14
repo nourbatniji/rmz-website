@@ -7,6 +7,7 @@ import { useEntrance } from "@/lib/use-entrance";
 import { useFit } from "@/lib/use-fit";
 import { SLOTS } from "./layout";
 import { WORDMARKS, Wordmark } from "./wordmarks";
+import { responsiveImg } from "@/lib/media/responsive";
 import "./collective.css";
 
 /**
@@ -51,7 +52,7 @@ export function Collective({ content }: { content: CollectiveContent }) {
   const mark = (p: CollectivePartner, width: number) =>
     p.logo ? (
       // eslint-disable-next-line @next/next/no-img-element -- approved partner artwork, sized by the board slot
-      <img src={p.logo.src} alt={p.name} width={width} height={(width * p.logo.height) / p.logo.width} loading="lazy" decoding="async" />
+      <img src={p.logo.src} alt={p.name} {...responsiveImg(p.logo.src, `${Math.round(width)}px`, p.logo.width)} width={width} height={(width * p.logo.height) / p.logo.width} loading="lazy" decoding="async" />
     ) : (
       <Wordmark id={p.mark} width={width} label={p.name} />
     );
