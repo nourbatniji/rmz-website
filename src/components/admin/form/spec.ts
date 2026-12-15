@@ -46,7 +46,8 @@ export type Field =
       kind: "list";
       name: string;
       item: Field[];
-      title: (item: Obj, index: number) => string;
+      /** `serviceNames`: service id → current name from the Service names section (for rows that refer to a service). */
+      title: (item: Obj, index: number, serviceNames?: Record<string, string>) => string;
       min?: number;
       max?: number;
       /** No add / remove (the design fixes the count). Reordering stays available unless `fixedOrder`. */

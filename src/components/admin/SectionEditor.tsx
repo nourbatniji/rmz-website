@@ -6,7 +6,7 @@ import { discardDraft, publishSection, resetSectionToDefault, saveSectionDraft, 
 import { EDITOR_ORDER, SECTION_META, type SectionKey } from "@/lib/admin/section-meta";
 import { EditorBar } from "./EditorBar";
 import { describeFields } from "./form/field-map";
-import { Fields, RootValueContext } from "./form/FormFields";
+import { Fields, RootValueContext, ServiceNamesContext } from "./form/FormFields";
 import { ProjectOptionsContext, type ProjectOption } from "./form/ProjectSelectionField";
 import { SECTION_FIELDS } from "./form/section-specs";
 import { stableStringify, type Errors, type Obj } from "./form/spec";
@@ -23,7 +23,7 @@ const ORDER: SectionKey[] = EDITOR_ORDER;
 export type SectionStatus = { publishedSnapshot: string | null; updatedAt: string | null; updatedBy: string | null; publishedAt: string | null; fromDefault: boolean };
 
 /** `projects`: the dashboard's projects, for sections that choose projects (Selected work). */
-export function SectionEditor({ sectionKey, initial, status, projects }: { sectionKey: SectionKey; initial: Obj; status: SectionStatus; projects?: ProjectOption[] }) {
+export function SectionEditor({ sectionKey, initial, status, projects, serviceNames }: { sectionKey: SectionKey; initial: Obj; status: SectionStatus; projects?: ProjectOption[]; serviceNames?: Record<string, string> }) {
   const meta = SECTION_META[sectionKey];
   const [savedSnap, setSavedSnap] = useState(() => stableStringify(initial));
   const [pubSnap, setPubSnap] = useState<string | null>(status.publishedSnapshot);
@@ -279,7 +279,9 @@ export function SectionEditor({ sectionKey, initial, status, projects }: { secti
           )}
           <RootValueContext.Provider value={data}>
             <ProjectOptionsContext.Provider value={projects ?? null}>
-              <Fields fields={SECTION_FIELDS[sectionKey]} value={data} onChange={edit} path="" errors={errors} />
+              <ServiceNamesContext.Provider value={serviceNames ?? {}}>
+                <Fields fields={SECTION_FIELDS[sectionKey]} value={data} onChange={edit} path="" errors={errors} />
+              </ServiceNamesContext.Provider>
             </ProjectOptionsContext.Provider>
           </RootValueContext.Provider>
           <nav aria-label="Other sections" className="mt-6 flex items-center gap-3 border-t border-fg/8 pt-3 text-sm">

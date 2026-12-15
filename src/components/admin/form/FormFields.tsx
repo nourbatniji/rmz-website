@@ -43,6 +43,9 @@ const CHIP: Record<string, string> = {
 /** The whole section value, for fields that need to look beyond their own entry (e.g. the lens target picker reads the section's overview image). */
 export const RootValueContext = createContext<Obj>({});
 
+/** Service id → current name (the Service names section, draft), so rows that refer to a service can show its name instead of the id. */
+export const ServiceNamesContext = createContext<Record<string, string>>({});
+
 export function Fields({ fields, value, onChange, path, errors }: { fields: Field[]; value: Obj; onChange: (v: Obj) => void; path: string; errors: Errors }) {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
@@ -67,6 +70,7 @@ function FieldView(props: { field: Field; value: Obj; onChange: (v: Obj) => void
 function FieldBody({ field, value, onChange, path, errors }: { field: Field; value: Obj; onChange: (v: Obj) => void; path: string; errors: Errors }) {
   const id = useId();
   const root = useContext(RootValueContext);
+  const serviceNames = useContext(ServiceNamesContext);
   const name = "name" in field ? field.name : undefined;
   const p = name ? (path ? `${path}.${name}` : name) : path;
   const v = name ? value[name] : undefined;
@@ -254,7 +258,7 @@ function FieldBody({ field, value, onChange, path, errors }: { field: Field; val
                 const hidden = !!field.hideKey && it[field.hideKey] === false;
                 const thumb = field.thumb?.(it) ?? null;
                 return (
-                  <SortableItem key={i} id={String(i)} label={field.title(it, i)}>
+                  <SortableItem key={i} id={String(i)} label={field.title(it, i, serviceNames)}>
                     {({ setNodeRef, style, handle }) => (
                       <details ref={setNodeRef as React.Ref<HTMLDetailsElement>} style={style} open={hasErr || undefined} data-item={typeof it.serviceId === "string" ? it.serviceId : typeof it.id === "string" ? it.id : undefined} className={`rounded-lg border ${hasErr ? "border-bad/70" : "border-fg/15"} bg-white ${hidden ? "opacity-70" : ""}`}>
                         <summary className="flex cursor-pointer list-none items-center gap-2 px-2 py-2 text-sm">
@@ -268,7 +272,7 @@ function FieldBody({ field, value, onChange, path, errors }: { field: Field; val
                               {thumb ? <img src={thumb} alt="" className="max-h-full max-w-full object-contain" /> : <span className="text-[9px] text-cream/50">none</span>}
                             </span>
                           )}
-                          <span className="font-semibold">{field.title(it, i)}</span>
+                          <span className="font-semibold">{field.title(it, i, serviceNames)}</span>
                           {hidden && <span className="rounded-full bg-fg/10 px-2 py-0.5 text-[11px] font-semibold text-fg/60">Hidden</span>}
                           {status && <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${CHIP[status] ?? ""}`}>{status}</span>}
                           <span className="ml-auto flex gap-1" onClick={(e) => e.stopPropagation()}>
