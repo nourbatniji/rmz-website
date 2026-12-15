@@ -38,11 +38,20 @@ function withHeroDefaults(initial: Obj): Obj {
   return out;
 }
 
+/** Service id → name from the Service names section (the saved draft, so a rename shows before it is published; the built-in names if it was never edited). */
+async function serviceNameMap(): Promise<Record<string, string>> {
+  const row = await db.siteSection.findUnique({ where: { key: "services" } });
+  const content = (row ? row.draft : defaultSection("services")) as { items?: { id?: unknown; name?: unknown }[] } | null;
+  const out: Record<string, string> = {};
+  for (const it of content?.items ?? []) if (typeof it.id === "string" && typeof it.name === "string" && it.name.trim()) out[it.id] = it.name;
+  return out;
+}
+
 export default async function SectionPage({ params }: { params: Promise<{ section: string }> }) {
   await requireAdmin();
   const { section } = await params;
   if (!isSectionKey(section)) notFound();
-  const [row, projects] = await Promise.all([db.siteSection.findUnique({ where: { key: section } }), section === "workIntro" ? projectOptions() : Promise.resolve(undefined)]);
+  const [row, projects, serviceNames] = await Promise.all([db.siteSection.findUnique({ where: { key: section } }), section === "workIntro" ? projectOptions() : Promise.resolve(undefined), section === "lens" ? serviceNameMap() : Promise.resolve(undefined)]);
   const base = (row ? row.draft : defaultSection(section)) as Obj;
   // The All Work page's small label and Selected work's closing line were added later: content saved before them gets the defaults in the form too.
   const initial = section === "hero" ? withHeroDefaults(base) : section === "workIntro" ? withWorkIntroDefaults(base) : section === "allWork" && base.label === undefined ? { ...base, label: (defaultSection("allWork") as Obj).label } : section === "footer" && base.careersLink === undefined ? { ...base, careersLink: "Careers" } : section === "careers" ? { ...base, noRoles: { ...DEFAULT_NO_ROLES, ...(base.noRoles as Obj | undefined) } } : base;
@@ -52,6 +61,7 @@ export default async function SectionPage({ params }: { params: Promise<{ sectio
       sectionKey={section}
       initial={initial}
       projects={projects}
+      serviceNames={serviceNames}
       status={{
         publishedSnapshot: row?.published ? stableStringify(row.published) : null,
         updatedAt: row?.updatedAt.toISOString() ?? null,

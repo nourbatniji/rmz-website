@@ -203,7 +203,7 @@ export const SECTION_FIELDS: Record<SectionKey, Field[]> = {
       label: "Services",
       fixed: true,
       fixedOrder: true,
-      title: (it) => `${str(it, "focal", "")} · ${str(it, "serviceId", "service")}`,
+      title: (it, _i, names) => `${str(it, "focal", "")} · ${names?.[str(it, "serviceId", "")] ?? str(it, "serviceId", "service")}`,
       item: [
         { kind: "text", name: "serviceId", label: "Service (fixed)", readOnly: true },
         { kind: "text", name: "focal", label: "Focal label", placeholder: "24mm" },
