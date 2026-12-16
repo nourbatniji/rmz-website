@@ -6,7 +6,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { z } from "zod";
 import { CONTENT_TAG } from "@/lib/content/store";
 import { db } from "@/lib/db";
-import { IMAGE_TYPES, MAX_IMAGE_BYTES, MAX_VIDEO_BYTES, VIDEO_TYPES, type MediaRecord } from "./media-types";
+import { IMAGE_TYPES, VIDEO_TYPES, maxBytesFor, type MediaRecord } from "./media-types";
 import { swapMediaRefs } from "./media-swap";
 import { isSectionKey, SECTION_META } from "./section-meta";
 import { requireAdminAction } from "./session";
@@ -35,7 +35,7 @@ const registerSchema = z
     width: z.number().int().positive().nullable(),
     height: z.number().int().positive().nullable(),
   })
-  .refine((d) => (d.kind === "video" ? VIDEO_TYPES.includes(d.mime) && d.bytes <= MAX_VIDEO_BYTES : IMAGE_TYPES.includes(d.mime) && d.bytes <= MAX_IMAGE_BYTES), "File type or size not allowed");
+  .refine((d) => (d.kind === "video" ? VIDEO_TYPES.includes(d.mime) && d.bytes <= maxBytesFor(d.mime) : IMAGE_TYPES.includes(d.mime) && d.bytes <= maxBytesFor(d.mime)), "File type or size not allowed");
 
 const idSchema = z.string().min(1).max(64);
 type Json = Prisma.InputJsonValue;

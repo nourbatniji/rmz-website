@@ -2,7 +2,7 @@
 
 import { upload } from "@vercel/blob/client";
 import { registerMedia } from "./media-actions";
-import { IMAGE_TYPES, MAX_IMAGE_BYTES, MAX_VIDEO_BYTES, VIDEO_TYPES, type MediaRecord } from "./media-types";
+import { IMAGE_TYPES, VIDEO_TYPES, maxBytesFor, type MediaRecord } from "./media-types";
 
 function imageSize(file: File): Promise<{ width: number; height: number } | null> {
   if (file.type === "image/svg+xml") return Promise.resolve(null);
@@ -43,8 +43,8 @@ export async function uploadFile(file: File, onProgress?: (pct: number) => void)
   const isVideo = VIDEO_TYPES.includes(file.type);
   const isImage = IMAGE_TYPES.includes(file.type);
   if (!isVideo && !isImage) throw new Error(`${file.name}: use WebP, JPG, PNG, SVG, AVIF, GIF, MP4 or WebM.`);
-  if (file.size > (isVideo ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES)) {
-    throw new Error(`${file.name} is too large (max ${isVideo ? "100" : "10"} MB).`);
+  if (file.size > maxBytesFor(file.type)) {
+    throw new Error(`${file.name} is too large (max ${Math.round(maxBytesFor(file.type) / 1024 / 1024)} MB).`);
   }
   const dims = isVideo ? await videoSize(file) : await imageSize(file);
   const safe = file.name.replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+/, "") || "file";

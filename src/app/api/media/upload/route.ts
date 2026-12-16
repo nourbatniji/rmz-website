@@ -1,6 +1,6 @@
 import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
 import { requireAdminAction } from "@/lib/admin/session";
-import { IMAGE_TYPES, MAX_IMAGE_BYTES, MAX_VIDEO_BYTES, VIDEO_TYPES } from "@/lib/admin/media-types";
+import { IMAGE_TYPES, MAX_GIF_BYTES, MAX_IMAGE_BYTES, MAX_VIDEO_BYTES, VIDEO_TYPES } from "@/lib/admin/media-types";
 
 /**
  * Token endpoint for browser → Vercel Blob uploads. Files go straight from the browser to Blob (no 4.5 MB function limit);
@@ -28,7 +28,7 @@ export async function POST(request: Request): Promise<Response> {
         const isVideo = /\.(mp4|webm)$/i.test(pathname);
         return {
           allowedContentTypes: isVideo ? VIDEO_TYPES : IMAGE_TYPES,
-          maximumSizeInBytes: isVideo ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES,
+          maximumSizeInBytes: isVideo ? MAX_VIDEO_BYTES : /\.gif$/i.test(pathname) ? MAX_GIF_BYTES : MAX_IMAGE_BYTES,
           addRandomSuffix: true,
         };
       },
