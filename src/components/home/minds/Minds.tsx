@@ -19,7 +19,8 @@ import { responsiveImg } from "@/lib/media/responsive";
  * horizontal scroller; one fin is open at a time as a cream card whose portrait is sized as close to the desktop's 520 × 380 as the screen
  * allows (see minds.css). A counter sits in the red space above, prev/next buttons below; the opened fin settles at the left gutter.
  * Horizontal browsing never takes over vertical page scrolling: no wheel capture, no pinning, no scroll mapping.
- * Phone / tablet: when the visitor's sideways swipe stops, one of the fins then on screen, picked at random, opens on its own (no tap needed).
+ * Phone / tablet: when the visitor's sideways swipe stops, one of the fins then on screen, picked at random, opens on its own (no tap needed) —
+ * until the visitor opens a mind themselves (tap, previous / next button or key); from then on nothing opens by itself for the rest of the visit to the page.
  *
  * Desktop entrance: the columns grow DOWNWARD from their fixed top edge as the page scrolls (shuffled per-column offsets) — ONCE per mount.
  * Until approved names/roles/biographies/portraits exist, entries are labelled temporary placeholders.
@@ -72,6 +73,7 @@ export function Minds({ content }: { content: MindsContent }) {
   const sel = Math.min(selState, Math.max(0, n - 1)); // one column / fin is always open, on every screen size
   const hoverT = useRef(0); // hover-to-open (mouse only): a short rest on a column opens it
   const hoverI = useRef(-1);
+  const takenOver = useRef(false); // the visitor has opened a mind themselves (tap / key / prev-next): the random opening after a swipe stops for good
   const userPick = useRef(false); // the last selection came from a click / tap / key / prev-next (not hover): bring that column fully into view
   const rootRef = useRef<HTMLElement>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
@@ -405,6 +407,7 @@ export function Minds({ content }: { content: MindsContent }) {
       idle = 0;
       if (!swiping || down) return;
       swiping = false;
+      if (takenOver.current) return;
       if (mq.matches) return;
       const sr = s.getBoundingClientRect();
       const cur = selRef.current;
@@ -467,6 +470,7 @@ export function Minds({ content }: { content: MindsContent }) {
   const pick = (i: number) => {
     if (i < 0 || i >= n) return;
     userPick.current = true;
+    takenOver.current = true;
     setSel(i);
   };
   // Desktop: mouse hover opens a column. It reacts only to real pointer MOVEMENT (never to columns sliding under a still cursor while another one closes)
