@@ -33,6 +33,8 @@ const NO_COVER = 4 / 3;
 const EAGER = 6;
 /** A cover narrower than this (width:height) is a reel (upright video cover, about 9:16). 4:5 posts stay ordinary cards. */
 const REEL = 0.7;
+/** The category whose natural rows are taller, so about four covers fit across (covers keep their own shape; phones keep one column). */
+const FOUR_ACROSS: WorkCategory = "photo";
 
 const ratioOf = (c: AllWorkCard["cover"]) => (c && c.width && c.height ? c.width / c.height : NO_COVER);
 const r3 = (n: number) => Math.round(n * 1000) / 1000;
@@ -170,9 +172,9 @@ export function AllWork({ content, categories, cards, empty }: Props) {
               <div className="aw-segs">
                 {g.segments.map((s) =>
                   s.kind === "rows" ? (
-                    <ul key={s.items[0].card.slug} className="aw-grid">
+                    <ul key={s.items[0].card.slug} className={g.id === FOUR_ACROSS ? "aw-grid aw-four" : "aw-grid"}>
                       {s.items.map(({ card, i }) => (
-                        <Card key={card.slug} card={card} eager={i < EAGER} />
+                        <Card key={card.slug} card={card} eager={i < EAGER} four={g.id === FOUR_ACROSS} />
                       ))}
                     </ul>
                   ) : (
@@ -192,7 +194,7 @@ export function AllWork({ content, categories, cards, empty }: Props) {
   );
 }
 
-function Card({ card: c, eager }: { card: AllWorkCard; eager: boolean }) {
+function Card({ card: c, eager, four }: { card: AllWorkCard; eager: boolean; four?: boolean }) {
   const [failed, setFailed] = useState(false);
   const cover = failed ? null : c.cover;
   const r = ratioOf(cover);
@@ -212,7 +214,7 @@ function Card({ card: c, eager }: { card: AllWorkCard; eager: boolean }) {
             <img
               src={cover.src}
               alt=""
-              {...responsiveImg(cover.src, `(max-width: 767px) 100vw, ${Math.min(100, Math.ceil(15.5 * r * 1.5))}vw`, cover.width)}
+              {...responsiveImg(cover.src, `(max-width: 767px) 100vw, ${Math.min(100, Math.ceil((four ? 23 : 15.5) * r * 1.5))}vw`, cover.width)}
               width={cover.width}
               height={cover.height}
               loading={eager ? "eager" : "lazy"}
