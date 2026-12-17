@@ -28,6 +28,10 @@
 .aw-grid { --aw-h: clamp(150px, 15.5vw, 300px); --aw-gap: 16px; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 40px var(--aw-gap); margin: 0; padding: 0; list-style: none; }
 .aw-grid::after { content: ""; flex: 999999 1 0px; margin-left: calc(var(--aw-gap) * -1); }
 .aw-grid > .aw-item { flex: var(--r) 1 calc(var(--aw-h) * var(--r)); min-width: 0; }
+/* About four across (the Photography category, AllWork FOUR_ACROSS): the same natural rows, with a taller target row height. */
+@media (min-width: 768px) {
+  .aw-grid.aw-four { --aw-h: clamp(220px, 23vw, 460px); }
+}
 
 /* Reels that follow one another (AllWork segmentsOf): one full row, each reel in its own upright shape and all the same height. */
 .aw-reels { display: flex; align-items: flex-start; gap: 16px; margin: 0; padding: 0; list-style: none; }
