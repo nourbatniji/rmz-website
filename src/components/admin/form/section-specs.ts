@@ -114,6 +114,15 @@ export const SECTION_FIELDS: Record<SectionKey, Field[]> = {
             { kind: "sequence", name: "sequence", label: "Image sequence", help: "The frames that play as the page scrolls (forwards and in reverse)." },
           ],
         },
+        {
+          kind: "group",
+          label: "Mobile artwork (phones, portrait)",
+          help: "Optional. Used instead of the desktop artwork on phones (screens under 768 px wide). Leave empty to keep the desktop artwork on phones. If you add only a poster, phones show that still picture without the scroll frames.",
+          fields: [
+            { kind: "image", name: "mobilePoster", label: "Mobile poster (first frame, portrait)", help: "Portrait picture (about 9:16), e.g. 1080 × 1920 or 720 × 1276 WebP. Shown immediately on phones." },
+            { kind: "sequence", name: "mobileSequence", label: "Mobile image sequence (portrait)", help: "The portrait frames that play as the page scrolls on phones (forwards and in reverse). Select all frames at once; WebP, about 720 px wide. The frame count may differ from the desktop sequence." },
+          ],
+        },
         { kind: "text", name: "description", label: "Description for screen readers", multiline: true, rows: 2, help: "Not visible. Describe what the artwork shows." },
       ],
     },

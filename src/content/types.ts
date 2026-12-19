@@ -54,6 +54,12 @@ export type HeroBanner = {
   sequence: SequenceRef | null;
   /** Optional smaller copies of the poster (e.g. 960 and 1600 px wide), made when it is uploaded with the frames. */
   posterSizes?: { width: number; src: string; /** the poster they were made from: copies of a replaced poster are ignored */ from?: string }[];
+  /**
+   * Optional phone version (portrait, shown below 768 px wide instead of `poster` / `sequence`). Missing = phones use the desktop artwork.
+   * A banner with a phone poster but no phone sequence shows that poster still (no frames) on phones.
+   */
+  mobilePoster?: ImageRef | null;
+  mobileSequence?: SequenceRef | null;
   /** The headline shown with this banner: a bold cream lead line and a red italic emphasis line (e.g. "A DIFFERENT" / "perspective."). */
   phraseLead?: string;
   phraseEmphasis?: string;
