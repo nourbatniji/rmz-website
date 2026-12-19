@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { preconnect } from "react-dom";
 import type { HeroContent } from "@/content/types";
 import { loaderGate } from "@/components/brand/page-loader/loader-gate";
@@ -88,6 +88,10 @@ function isCorsHost(src: string): boolean {
   }
 }
 
+/** Phones: a banner's optional mobile artwork (portrait poster / frames, set in the dashboard) replaces its desktop artwork below this width. Must match Tailwind's `max-md`. */
+const PHONE_QUERY = "(max-width: 767.98px)";
+const PHONE_MIN_WIDTH = 768;
+
 function useMedia(query: string, server: boolean) {
   return useSyncExternalStore(
     (cb) => {
@@ -121,7 +125,19 @@ type HeroProps = {
 };
 
 export function HeroThreeWorlds({ hero, preview = false, ghostBanner = 0, sessionKey = OPEN_KEY }: HeroProps) {
-  const { banners } = hero;
+  // Phones show each banner's mobile artwork when it has one (a mobile poster without mobile frames = that still picture only). Everything else is unchanged.
+  const phone = useMedia(PHONE_QUERY, false);
+  const banners = useMemo(
+    () =>
+      phone
+        ? hero.banners.map((b) =>
+            b.mobilePoster || b.mobileSequence
+              ? { ...b, poster: b.mobilePoster ?? b.poster, posterSizes: b.mobilePoster ? undefined : b.posterSizes, sequence: b.mobileSequence ?? (b.mobilePoster ? null : b.sequence) }
+              : b,
+          )
+        : hero.banners,
+    [phone, hero.banners],
+  );
   const wide = useMedia("(min-width: 1024px)", true);
   const mid = useMedia("(min-width: 640px)", true);
   const reduced = useMedia("(prefers-reduced-motion: reduce)", false);
@@ -369,6 +385,7 @@ export function HeroThreeWorlds({ hero, preview = false, ghostBanner = 0, sessio
   };
 
   useEffect(() => {
+    if (window.matchMedia(PHONE_QUERY).matches !== phone) return; // hydration is about to re-render with the phone/desktop artwork: don't start loading the wrong one
     const wall = wallRef.current!;
     const dpr = window.devicePixelRatio || 1;
     // WebGL first; the 2D renderer only where it is not available. The GL renderer asks the engine what each face shows on every frame it draws.
@@ -429,7 +446,7 @@ export function HeroThreeWorlds({ hero, preview = false, ghostBanner = 0, sessio
       gl?.dispose();
       engineRef.current = null;
     };
-  }, [banners, renderer]);
+  }, [banners, renderer, phone]);
 
   // First-view readiness for the loader (no-ops when no loader is up): the renderer has painted, and the first hero image is decoded. Failure counts as settled — a missing
   // image shows the existing poster/placeholder and must never keep the loader up. Only then do the remaining frames (non-essential) start loading, in their usual order.
@@ -450,7 +467,7 @@ export function HeroThreeWorlds({ hero, preview = false, ghostBanner = 0, sessio
     }
     (im.decode ? im.decode() : new Promise<void>((res, rej) => { if (im.complete) res(); else { im.onload = () => res(); im.onerror = rej; } })).then(settle, settle);
     return () => { live = false; };
-  }, [banners, renderer]);
+  }, [banners, renderer, phone]);
 
   useEffect(() => {
     if (renderer === "2d") {
@@ -528,11 +545,13 @@ export function HeroThreeWorlds({ hero, preview = false, ghostBanner = 0, sessio
   const rib = `calc(100cqw / ${ribCount})`;
   const radius = `calc(${rib} * ${RADIUS_PER_RIB})`;
   const current = banners[face];
-  const poster = banners[0].poster;
-  const posterSizes = (banners[0].posterSizes ?? []).filter((v) => !v.from || v.from === poster?.src); // copies of a replaced poster are ignored
+  // The poster <img> of the server HTML is chosen by CSS media (desktop file, or the mobile poster inside <picture>), never by JS, so a phone never downloads the desktop poster.
+  const poster = hero.banners[0].poster;
+  const posterMobile = hero.banners[0].mobilePoster ?? null;
+  const posterSizes = (hero.banners[0].posterSizes ?? []).filter((v) => !v.from || v.from === poster?.src); // copies of a replaced poster are ignored
   const posterSet = poster && posterSizes.length ? [...posterSizes.map((v) => `${v.src} ${v.width}w`), ...(poster.width ? [`${poster.src} ${poster.width}w`] : [])].join(", ") : undefined;
   // the same request mode everywhere (preload, <img>, renderer): CORS where the host allows it, so the WebGL renderer can use the very same download
-  const posterCors = poster && isCorsHost(poster.src) ? "anonymous" : undefined;
+  const posterCors = poster && isCorsHost(poster.src) && (!posterMobile || isCorsHost(posterMobile.src)) ? "anonymous" : undefined;
   // The hero's pictures live on the Vercel Blob store: open that connection while the HTML is still arriving (emitted into <head> by React).
   const mediaOrigin = originOf(poster?.src ?? (banners[0].sequence && "frames" in banners[0].sequence ? banners[0].sequence.frames[0] : ""));
   if (mediaOrigin) preconnect(mediaOrigin, { crossOrigin: "anonymous" });
@@ -550,7 +569,8 @@ export function HeroThreeWorlds({ hero, preview = false, ghostBanner = 0, sessio
       data-intro={intro ? "1" : "0"}
       className="hw-root relative flex h-svh min-h-[560px] flex-col overflow-hidden bg-ink"
     >
-      {poster && <link rel="preload" as="image" href={poster.src} imageSrcSet={posterSet} imageSizes={posterSet ? "100vw" : undefined} fetchPriority="high" crossOrigin={posterCors} />}
+      {poster && <link rel="preload" as="image" href={poster.src} imageSrcSet={posterSet} imageSizes={posterSet ? "100vw" : undefined} fetchPriority="high" crossOrigin={posterCors} media={posterMobile ? `(min-width: ${PHONE_MIN_WIDTH}px)` : undefined} />}
+      {posterMobile && <link rel="preload" as="image" href={posterMobile.src} fetchPriority="high" crossOrigin={posterCors} media={PHONE_QUERY} />}
 
       <div ref={wallRef} className="relative min-h-0 flex-1 [container-type:inline-size]">
         {/* the picture (poster + prism): masked only while the opening reveals it; unmasked, untouched otherwise */}
@@ -558,7 +578,8 @@ export function HeroThreeWorlds({ hero, preview = false, ghostBanner = 0, sessio
         {/* the poster (frame 1) covers the wait; during the opening the prism itself is the reveal. An <img> with the same srcset as the preload, so exactly one
             file is downloaded for it, and the renderer reuses that file (currentSrc). */}
         {poster ? (
-          // eslint-disable-next-line @next/next/no-img-element -- full-bleed hero poster, sized by CSS; the preload above uses the same srcset
+          <picture>
+            {posterMobile && <source media={PHONE_QUERY} srcSet={posterMobile.src} />}
           <img
             ref={posterRef}
             aria-hidden="true"
@@ -575,6 +596,7 @@ export function HeroThreeWorlds({ hero, preview = false, ghostBanner = 0, sessio
             className="absolute inset-0 h-full w-full object-cover object-center transition-opacity duration-500"
             style={{ opacity: phase === "armed" || phase === "running" ? 0 : ready ? 0 : 1, backgroundColor: "#1a1a18" }}
           />
+          </picture>
         ) : (
           <div aria-hidden="true" data-hw-poster="" className="absolute inset-0 transition-opacity duration-500" style={{ opacity: ready ? 0 : 1, backgroundColor: "#1a1a18" }} />
         )}

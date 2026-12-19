@@ -90,6 +90,8 @@ export const heroSchema: z.ZodType<HeroContent> = z.object({
         poster: imageRefSchema.nullable(),
         sequence: sequenceRefSchema.nullable(),
         posterSizes: z.array(z.object({ width: z.number().int().positive(), src: mediaUrl, from: z.string().optional() })).optional(),
+        mobilePoster: imageRefSchema.nullable().optional(),
+        mobileSequence: sequenceRefSchema.nullable().optional(),
         phraseLead: text.optional(),
         phraseEmphasis: text.optional(),
       }),
